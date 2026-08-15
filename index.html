@@ -1,0 +1,2755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restriction Optimizer | Build in Public Series</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#0A0508;
+    --ink-2:#120B10;
+    --panel:#1B1017;
+    --panel-2:#26141E;
+    --line: rgba(255,235,245,0.10);
+    --text:#F7EEF3;
+    --muted:#A88C9B;
+    --gold:#FF3D8A;
+    --gold-soft: rgba(255,61,138,0.16);
+    --coral:#FF6A4D;
+    --coral-soft: rgba(255,106,77,0.16);
+    --green:#43E0A8;
+    --green-soft: rgba(67,224,168,0.15);
+    --radius: 14px;
+    --serif: 'Fraunces', serif;
+    --sans: 'Inter', sans-serif;
+    --mono: 'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    min-height:100vh;
+    color-scheme: dark;
+  }
+  ::selection{ background: var(--gold); color:#052622; }
+
+  #toast{
+    position:fixed; left:50%; bottom:28px; transform:translateX(-50%) translateY(16px);
+    background: var(--panel); border:1px solid var(--coral); color:var(--text);
+    padding:14px 22px; border-radius:12px; font-size:14px; line-height:1.4; max-width:min(90vw, 480px);
+    box-shadow:0 12px 32px rgba(0,0,0,0.5); opacity:0; pointer-events:none;
+    transition: opacity .2s ease, transform .2s ease; z-index:999;
+  }
+  #toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  a{color:inherit;}
+  button{font-family:inherit;}
+
+  .hidden{ display:none !important; }
+  .print-only{ display:none; }
+
+  .eyebrow{
+    font-family: var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-size: 12px;
+    color: var(--gold);
+  }
+  .btn{
+    font-family: var(--sans);
+    font-weight:600;
+    font-size:14px;
+    border-radius: 999px;
+    padding: 12px 22px;
+    border: 1px solid transparent;
+    cursor:pointer;
+    transition: transform .15s ease, background .15s ease, border-color .15s ease;
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .btn:active{ transform: scale(0.97); }
+  .btn-primary{ background: var(--gold); color:#052622; }
+  .btn-primary:hover{ background:#5FE8D8; }
+  .btn-ghost{ background: transparent; color: var(--text); border-color: var(--line); }
+  .btn-ghost:hover{ border-color: var(--gold); color: var(--gold); }
+  .btn-small{ padding:8px 16px; font-size:13px; }
+
+  #intro-view{ overflow-x:hidden; }
+
+  .ticker-wrap{
+    background: var(--ink-2);
+    border-bottom:1px solid var(--line);
+    overflow:hidden;
+    white-space:nowrap;
+    padding:10px 0;
+  }
+  .ticker{
+    display:inline-flex;
+    animation: scroll-left 34s linear infinite;
+  }
+  @media (prefers-reduced-motion: reduce){ .ticker{ animation: none; } }
+  @keyframes scroll-left{
+    from{ transform: translateX(0); }
+    to{ transform: translateX(-50%); }
+  }
+  .ticker span{
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--muted);
+    padding: 0 28px;
+    border-right: 1px solid var(--line);
+  }
+  .ticker span b{ color: var(--text); font-weight:600; }
+  .ticker .up{ color: var(--coral); }
+  .ticker .down{ color: var(--green); }
+
+  .wrap{ max-width: 1100px; margin: 0 auto; padding: 0 32px; }
+
+  header.hero{ padding: 52px 0 36px; }
+  .hero-inner{ max-width: 1100px; margin:0 auto; padding:0 32px; }
+  h1.display{
+    font-family: var(--serif);
+    font-weight:600;
+    font-size: clamp(34px, 5vw, 58px);
+    line-height:1.05;
+    letter-spacing:-0.01em;
+    margin: 12px 0 16px;
+    max-width: 16ch;
+  }
+  h1.display em{ font-style:italic; color: var(--gold); font-weight:500; }
+  .hero p.lede{
+    font-size: 16.5px;
+    line-height:1.55;
+    color: var(--muted);
+    max-width: 54ch;
+    margin: 0 0 22px;
+  }
+  .hero-cta{ display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  .hero-cta .note{ font-size:13px; color:var(--muted); font-family:var(--mono); }
+
+  section.band{ padding: 34px 0; border-top: 1px solid var(--line); }
+  .band-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; margin-bottom:26px; flex-wrap:wrap; }
+  .band-head h2{
+    font-family: var(--serif); font-weight:600; font-size: 27px; margin:6px 0 0; letter-spacing:-0.01em;
+  }
+  .band-head p{ color:var(--muted); max-width: 46ch; margin:6px 0 0; line-height:1.5; font-size:14px; }
+
+  .sample-strip{ display:grid; grid-template-columns: repeat(3,1fr); gap:20px; }
+  .sample-card{
+    border:1px solid var(--line); border-radius: var(--radius); padding:22px;
+    background: linear-gradient(160deg, var(--panel-2), var(--panel));
+    cursor:pointer; text-align:left; width:100%; font-family:inherit; color:inherit;
+    margin:0; appearance:none; -webkit-appearance:none; display:block;
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .sample-card:hover{ border-color: var(--gold); transform: translateY(-3px); }
+  .sample-card:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .sample-card .tag{ font-family:var(--mono); font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+  .sample-card h3{ font-family:var(--serif); font-size:21px; margin:10px 0 6px; }
+  .sample-card p{ color:var(--muted); font-size:13.5px; line-height:1.5; margin:0 0 14px; }
+  .sample-card .stat-row{ display:flex; gap:16px; margin-bottom:4px;}
+  .sample-card .stat b{ display:block; font-family:var(--mono); font-size:17px; color:var(--text); }
+  .sample-card .stat span{ font-size:11px; color:var(--muted); }
+  .sample-card .cta-hint{ font-family:var(--mono); font-size:11px; color:var(--gold); text-transform:uppercase; letter-spacing:.06em; margin-top:12px; }
+
+  footer.cta-band{ text-align:center; padding: 46px 0 56px; border-top:1px solid var(--line); }
+  footer.cta-band h2{ font-family:var(--serif); font-size: 28px; font-weight:600; margin: 0 0 10px; }
+  footer.cta-band p{ color:var(--muted); margin:0 0 22px; font-size:14.5px; }
+
+  .attribution-footer{ max-width:900px; margin:0 auto; padding: 0 32px 50px; text-align:center; }
+  .attribution-eyebrow{ display:block; text-align:center; margin-bottom:16px; }
+  .attribution-banner{
+    background: linear-gradient(135deg, var(--gold), #FF8FC7);
+    color:#3A0620; font-weight:700; font-size:16px; line-height:1.5;
+    border-radius:18px; padding:22px 30px; margin-bottom:12px;
+  }
+  .attribution-connect{
+    display:inline-block; background: var(--panel-2); border:1px solid var(--line); color: var(--text);
+    font-weight:600; font-size:14px; text-decoration:none; border-radius:999px; padding:14px 30px;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .attribution-connect:hover{ border-color: var(--gold); color: var(--gold); }
+
+  #tool-view{ min-height:100vh; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+    padding: 18px 32px; border-bottom:1px solid var(--line);
+    position: sticky; top:0; background: rgba(15,42,46,0.92); backdrop-filter: blur(6px);
+    z-index: 50;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; min-width:0; }
+  .brand .mark{ width:26px; height:26px; border-radius:6px; background: var(--gold); display:inline-block; flex-shrink:0; }
+  .brand span{ font-family: var(--serif); font-weight:600; font-size:19px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  @media (max-width: 560px){
+    .brand span{ font-size:15px; }
+  }
+
+  .tool-main{ max-width:1180px; margin:0 auto; padding: 40px 32px 100px; }
+
+  .stage-title{ font-family: var(--serif); font-size: 30px; font-weight:600; margin: 0 0 8px; }
+  .stage-sub{ color:var(--muted); margin:0 0 34px; max-width:60ch; line-height:1.55; }
+
+  .dropzone{
+    border: 1.5px dashed var(--line);
+    border-radius: var(--radius);
+    padding: 48px 24px;
+    text-align:center;
+    background: var(--panel);
+    transition: border-color .15s ease, background .15s ease;
+    cursor:pointer;
+  }
+  .dropzone.drag{ border-color: var(--gold); background: var(--gold-soft); }
+  .dropzone .icon{ font-size: 30px; margin-bottom:14px; }
+  .dropzone h3{ margin:0 0 6px; font-size:17px; font-weight:600; }
+  .dropzone p{ margin:0; color:var(--muted); font-size:13.5px; }
+  .dropzone input{ display:none; }
+
+  .or-divider{ display:flex; align-items:center; gap:14px; margin: 34px 0 22px; color:var(--muted); font-family:var(--mono); font-size:12px; text-transform:uppercase; letter-spacing:.1em; }
+  .or-divider::before, .or-divider::after{ content:""; flex:1; height:1px; background:var(--line); }
+
+  .sample-buttons{ display:grid; grid-template-columns: repeat(3,1fr); gap:16px; }
+  .sample-btn{
+    text-align:left; background:var(--panel); border:1px solid var(--line); border-radius: var(--radius);
+    padding:18px; cursor:pointer; color:var(--text); transition: border-color .15s ease, transform .15s ease;
+  }
+  .sample-btn:hover{ border-color: var(--gold); transform: translateY(-2px); }
+  .sample-btn .tag{ font-family:var(--mono); font-size:10.5px; color:var(--gold); text-transform:uppercase; letter-spacing:.08em; }
+  .sample-btn h4{ font-family:var(--serif); font-size:17px; margin:8px 0 4px; }
+  .sample-btn p{ margin:0; font-size:12.5px; color:var(--muted); line-height:1.45; }
+
+  .map-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:28px;}
+  .map-field{ background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .map-field label{ display:block; font-size:11.5px; font-family:var(--mono); color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-bottom:8px; }
+  .map-field select{
+    width:100%; background: var(--ink-2); color:var(--text); border:1px solid var(--line); border-radius:8px;
+    padding:9px 10px; font-family:var(--sans); font-size:16px;
+  }
+  .map-field .req{ color: var(--coral); }
+
+  .check-grid{ display:flex; flex-wrap:wrap; gap:8px; }
+  .check-empty{ color:var(--muted); font-size:13px; line-height:1.5; }
+
+  #benchmark-bar, #roomtype-bar, #leadbucket-bar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin: -8px 0 26px; }
+  .bench-label{ font-family:var(--mono); font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin-right:2px; }
+  .bench-pill{
+    font-family: var(--sans); font-size:13px; font-weight:500; padding:7px 15px; border-radius:999px;
+    border:1px solid var(--line); background:var(--panel); color:var(--muted); cursor:pointer; transition: all .15s ease;
+  }
+  .bench-pill:hover{ border-color: var(--gold); color: var(--text); }
+  .bench-pill.active{ background: var(--gold-soft); border-color: var(--gold); color: var(--gold); font-weight:600; }
+
+  .preview-table-wrap{ overflow:auto; border:1px solid var(--line); border-radius:10px; margin-bottom:28px; max-height: 260px;}
+  table.preview{ width:100%; border-collapse:collapse; font-size:12.5px; font-family:var(--mono); }
+  table.preview th, table.preview td{ padding:9px 12px; border-bottom:1px solid var(--line); white-space:nowrap; text-align:left;}
+  table.preview th{ color:var(--gold); background: var(--ink-2); position:sticky; top:0; }
+  table.preview tr:hover td{ background: rgba(255,255,255,0.02); }
+
+  .stage-actions{ display:flex; gap:14px; align-items:center; }
+
+  .dash-head{ display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:28px; gap:16px; flex-wrap:wrap;}
+  .kpi-grid{ display:grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap:16px; margin-bottom:32px; }
+  .kpi{ background:var(--panel); border:1px solid var(--line); border-radius: var(--radius); padding:20px; }
+  .kpi .label{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.07em; color:var(--muted); }
+  .kpi .value{ font-family:var(--serif); font-size:30px; font-weight:600; margin:10px 0 6px; }
+  .kpi .delta{ font-family:var(--mono); font-size:12.5px; padding:3px 8px; border-radius:6px; display:inline-block; }
+  .kpi .delta.up{ background: var(--coral-soft); color: var(--coral); }
+  .kpi .delta.down{ background: var(--green-soft); color: var(--green); }
+  .kpi .delta.flat{ background: rgba(255,255,255,0.06); color: var(--muted); }
+
+  .chart-row{ display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; margin-bottom:32px; }
+  .panel-box{ background:var(--panel); border:1px solid var(--line); border-radius: var(--radius); padding:22px; }
+  .panel-box h3{ font-family:var(--serif); font-size:18px; margin:0 0 4px; font-weight:600; }
+  .panel-box .sub{ font-size:12.5px; color:var(--muted); margin: 0 0 16px; }
+  .panel-box canvas{ max-height: 280px; }
+
+  .rec-grid{ display:grid; grid-template-columns: repeat(3,1fr); gap:16px; margin-bottom:32px; }
+  .rec-card{ border-radius: var(--radius); padding:20px; border:1px solid var(--line); }
+  .rec-card.opp{ background: var(--gold-soft); border-color: rgba(255,61,138,0.4); }
+  .rec-card.risk{ background: var(--coral-soft); border-color: rgba(226,104,90,0.4); }
+  .rec-card.win{ background: var(--green-soft); border-color: rgba(111,191,139,0.4); }
+  .rec-card .tag{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; }
+  .rec-card p{ margin: 10px 0 0; font-size:14px; line-height:1.55; }
+
+  table.data{ width:100%; border-collapse:collapse; font-size:13px; }
+  table.data th, table.data td{ padding:11px 14px; border-bottom:1px solid var(--line); text-align:left; }
+  table.data th{ font-family:var(--mono); font-size:11px; text-transform:uppercase; color:var(--muted); letter-spacing:.05em; font-weight:500; }
+  table.data td.num, table.data th.num{ text-align:right; font-family:var(--mono); }
+  .pill{ font-family:var(--mono); font-size:11.5px; padding:3px 9px; border-radius:6px; }
+  .pill.raise{ background: var(--gold-soft); color: var(--gold); }
+  .pill.lower{ background: var(--coral-soft); color: var(--coral); }
+  .pill.orphan{ background: rgba(255,106,77,0.22); color: var(--coral); }
+  .pill.release{ background: rgba(255,143,190,0.18); color: #FF8FBE; }
+  .pill.neutral{ background: rgba(255,255,255,0.08); color: var(--muted); }
+
+  /* bulk edit bar + row selection / apply controls */
+  #bulk-bar{
+    display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-bottom:18px;
+    background: var(--gold-soft); border:1px solid rgba(255,61,138,0.35); border-radius:10px; padding:12px 16px;
+  }
+  #bulk-bar .bulk-count{ font-family:var(--mono); font-size:12.5px; color:var(--gold); font-weight:600; white-space:nowrap; }
+  #bulk-bar label{ font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  #bulk-bar input[type="number"], #bulk-bar select{
+    background: var(--ink-2); color:var(--text); border:1px solid var(--line); border-radius:7px;
+    padding:6px 9px; font-family:var(--sans); font-size:13.5px; width:auto;
+  }
+  #bulk-bar input[type="number"]{ width:76px; }
+  .row-apply-btn{
+    font-family:var(--mono); font-size:11px; padding:4px 10px; border-radius:6px; border:1px solid var(--line);
+    background: transparent; color: var(--gold); cursor:pointer; white-space:nowrap;
+  }
+  .row-apply-btn:hover{ border-color: var(--gold); background: var(--gold-soft); }
+  table.data input[type="checkbox"]{ accent-color: var(--gold); width:15px; height:15px; cursor:pointer; }
+
+  /* collapsible section headers (evidence, local events, opportunity table) */
+  .collapsible-header{
+    width:100%; display:flex; justify-content:space-between; align-items:flex-start; gap:16px;
+    background:none; border:none; padding:0; margin:0; cursor:pointer; text-align:left; font-family:inherit; color:inherit;
+  }
+  .collapsible-header-main{ min-width:0; }
+  .collapse-chevron{ transition: transform .15s ease; color:var(--muted); font-size:14px; flex-shrink:0; margin-top:4px; }
+  .collapsible-header.open .collapse-chevron{ transform: rotate(90deg); color: var(--gold); }
+
+  /* sortable opportunity-table column headers */
+  table.data th.sortable{ cursor:pointer; user-select:none; white-space:nowrap; }
+  table.data th.sortable:hover{ color: var(--gold); }
+  table.data th.sortable.active{ color: var(--gold); }
+
+  /* session tally — running total of $ resolved by edits made this session */
+  #session-tally{
+    display:inline-flex; align-items:center; gap:8px; background: var(--green-soft); border:1px solid rgba(67,224,168,0.35);
+    border-radius:999px; padding:7px 16px; font-family:var(--mono); font-size:12.5px; color: var(--green); margin-bottom:16px;
+  }
+
+  /* recently-applied strip */
+  #recent-changes{
+    margin-bottom:18px; border:1px solid var(--line); border-radius:10px; overflow:hidden;
+  }
+  .recent-changes-label{
+    font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted);
+    padding:10px 14px; background: var(--ink-2); border-bottom:1px solid var(--line);
+  }
+  .recent-change-row{
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:9px 14px; font-size:13px; border-bottom:1px solid var(--line);
+  }
+  .recent-change-row:last-child{ border-bottom:none; }
+
+  /* momentary highlight on a row right after a change is applied, before the table re-renders */
+  tr.row-applied-flash td{
+    background: rgba(67,224,168,0.22) !important;
+    transition: background .5s ease;
+  }
+
+  .why-toggle{
+    width:26px; height:26px; border-radius:7px; border:1px solid var(--line); background: var(--ink-2);
+    color: var(--muted); cursor:pointer; font-size:12px; display:inline-flex; align-items:center; justify-content:center;
+    transition: transform .15s ease, border-color .15s ease, color .15s ease;
+  }
+  .why-toggle:hover{ border-color: var(--gold); color: var(--gold); }
+  .why-toggle.open{ transform: rotate(90deg); color: var(--gold); border-color: var(--gold); }
+  tr.why-row td{ padding: 0; border-bottom: 1px solid var(--line); }
+  tr.why-row .why-inner{
+    max-height:0; overflow:hidden; transition: max-height .2s ease, padding .2s ease;
+    font-size:13px; color: var(--muted); line-height:1.55;
+  }
+  tr.why-row.open .why-inner{ max-height:520px; padding: 4px 14px 16px; }
+  tr.why-row .why-inner b{ color: var(--text); }
+
+  .event-form{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .event-form input[type="text"], .event-form input[type="date"], .event-form select{
+    background: var(--ink-2); color:var(--text); border:1px solid var(--line); border-radius:8px;
+    padding:9px 11px; font-family:var(--sans); font-size:16px;
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .event-form input[type="date"]{
+    color-scheme: dark;
+    min-width:150px; cursor:pointer;
+  }
+  .event-form input[type="date"]::-webkit-calendar-picker-indicator{
+    filter: invert(0.8) sepia(1) saturate(6) hue-rotate(120deg) brightness(1.1);
+    cursor:pointer; padding:2px;
+  }
+  .event-form input.input-error{
+    border-color: var(--coral); box-shadow: 0 0 0 3px var(--coral-soft);
+  }
+  .event-form input[type="text"]{ flex:1; min-width:200px; }
+  .event-chip{
+    display:inline-flex; align-items:center; gap:8px; background:var(--ink-2); border:1px solid var(--line);
+    border-radius:999px; padding:7px 8px 7px 14px; font-size:12.5px;
+  }
+  .event-chip .impact-high{ color: var(--coral); }
+  .event-chip .impact-medium{ color: var(--gold); }
+  .event-chip .impact-low{ color: var(--muted); }
+  .event-chip button{
+    width:20px; height:20px; border-radius:50%; border:none; background: rgba(255,255,255,0.08); color:var(--text);
+    cursor:pointer; font-size:12px; line-height:1; display:inline-flex; align-items:center; justify-content:center;
+  }
+  .event-chip button:hover{ background: var(--coral); color:#fff; }
+
+  .section-title{ font-family:var(--serif); font-size:20px; font-weight:600; margin: 0 0 4px; }
+  .section-sub{ font-size:12.5px; color:var(--muted); margin:0 0 16px; }
+  .table-box{ background:var(--panel); border:1px solid var(--line); border-radius: var(--radius); padding:22px; margin-bottom:32px; overflow:auto;}
+
+  @media (max-width: 900px){
+    .sample-strip, .kpi-grid, .chart-row, .rec-grid, .map-grid, .sample-buttons{ grid-template-columns: 1fr !important; }
+    .hero-inner, .wrap{ padding: 0 20px; }
+    .topbar, .tool-main{ padding-left:20px; padding-right:20px; }
+  }
+
+  @media (max-width: 480px){
+    .stage-title{ font-size:24px; }
+    .kpi .value{ font-size:24px; }
+    .dropzone{ padding:32px 18px; }
+    .event-form{ flex-direction:column; align-items:stretch; }
+    .event-form input[type="text"], .event-form input[type="date"], .event-form select{ min-width:0; width:100%; }
+  }
+
+  /* Mobile: trim to the essentials — hide decorative/secondary content, compact the KPI
+     grid, and drop the least-critical columns from the opportunity table so it reads
+     cleanly without horizontal scrolling on a phone screen. */
+  @media (max-width: 640px){
+    .ticker-wrap{ display:none; }
+
+    .kpi-grid{ grid-template-columns: repeat(2,1fr) !important; gap:10px; }
+    .kpi{ padding:14px; }
+    .kpi .label{ font-size:10px; }
+    .kpi .value{ font-size:19px; margin:6px 0 5px; }
+    .kpi .delta{ font-size:10.5px; padding:2px 7px; }
+
+    .panel-box .sub{ display:none; }
+    .stage-sub{ font-size:13.5px; }
+
+    .dash-head{ gap:10px; }
+    .dash-head > div:last-child{ display:flex; gap:8px; width:100%; }
+    #reset-edits-btn, #export-pdf-btn, #new-data-btn{ flex:1; padding:8px 10px; font-size:12px; white-space:nowrap; }
+
+    .collapsible-header-main .section-title{ font-size:17px; }
+    .collapsible-header .section-sub, .collapsible-header .sub{ display:none; }
+
+    /* opportunity table: hide CTA/CTD and Demand columns (5th and 6th) — Status and
+       Recommended action already carry the actionable summary, so these two are the
+       safest to drop for a clean single-scroll mobile table. */
+    #opportunity-table th:nth-child(5), #opportunity-table td:nth-child(5),
+    #opportunity-table th:nth-child(6), #opportunity-table td:nth-child(6){ display:none; }
+    #opportunity-table{ font-size:12px; }
+    #opportunity-table th, #opportunity-table td{ padding:8px 8px; }
+    .row-apply-btn{ display:block; margin:6px 0 0; width:fit-content; }
+
+    #bulk-bar{ padding:10px 12px; gap:8px; }
+    #bulk-bar label{ font-size:11px; }
+
+    .recent-change-row{ flex-direction:column; align-items:flex-start; gap:6px; }
+
+    .rec-card{ padding:16px; }
+    .rec-card p{ font-size:13px; }
+
+    .attribution-banner{ font-size:14px; padding:18px 20px; }
+  }
+
+  @media (pointer: coarse){
+    .event-chip button{ width:28px; height:28px; }
+    .event-chip{ padding:9px 10px 9px 16px; }
+    .bench-pill{ padding:10px 16px; }
+    .btn-small{ padding:10px 18px; }
+  }
+
+  @media print{
+    * { box-shadow:none !important; text-shadow:none !important; }
+    html, body{ background:#ffffff !important; color:#141414 !important; }
+
+    #intro-view, .topbar, .attribution-footer, #toast,
+    .event-form, #add-event-btn, #new-data-btn, #export-pdf-btn,
+    #stage-upload, #stage-map, .why-toggle, #bulk-bar, .row-apply-btn,
+    #reset-edits-btn, #export-csv-btn, table.data input[type="checkbox"], #recent-changes,
+    #opp-status-filter, #session-tally, .collapse-chevron{ display:none !important; }
+
+    .collapsible-body{ display:block !important; margin-top:12px !important; }
+    .collapsible-header{ cursor:default !important; }
+
+    .tool-main{ padding:0 !important; max-width:100% !important; margin:0 !important; }
+    .dash-head{ margin-bottom:16px !important; }
+
+    .print-only{ display:block !important; }
+    .print-only h1{ font-family: 'Fraunces', serif; font-size:22px; margin:0 0 4px; color:#141414; }
+    .print-only p{ font-family: 'IBM Plex Mono', monospace; font-size:11px; color:#555555; margin:0 0 20px; }
+
+    .panel-box, .kpi, .table-box, .rec-card, .event-chip{
+      background:#ffffff !important; border:1px solid #cccccc !important; color:#141414 !important;
+    }
+    h1, h2, h3, .kpi .value, .section-title, .stage-title, #dash-title{ color:#141414 !important; }
+    .kpi .label, .section-sub, .sub, .stage-sub, #dash-sub, .bench-label, table.data th{ color:#555555 !important; }
+    table.data td, table.preview td{ color:#141414 !important; }
+    .kpi .delta.up{ background:#ffe3da !important; color:#a63a1f !important; }
+    .kpi .delta.down{ background:#e3f5eb !important; color:#1c7a45 !important; }
+    .kpi .delta.flat{ background:#eeeeee !important; color:#555555 !important; }
+    .pill.raise{ background:#fce4ec !important; color:#ad1457 !important; }
+    .pill.lower{ background:#ffe3da !important; color:#a63a1f !important; }
+    .pill.orphan{ background:#ffe3da !important; color:#a63a1f !important; }
+    .pill.neutral{ background:#eeeeee !important; color:#555555 !important; }
+    .rec-card.opp{ background:#fdf1f6 !important; border-color:#f48fb1 !important; }
+    .rec-card.risk{ background:#fff1ec !important; border-color:#e8a48f !important; }
+    .rec-card.win{ background:#eefaf3 !important; border-color:#8fd6ac !important; }
+    .bench-pill{ background:#ffffff !important; border:1px solid #cccccc !important; color:#333333 !important; }
+    .bench-pill.active{ background:#fce4ec !important; border-color:#ad1457 !important; color:#ad1457 !important; font-weight:700 !important; }
+    .event-chip .impact-high{ color:#c81c5f !important; }
+    .event-chip .impact-medium{ color:#b8863a !important; }
+    .event-chip .impact-low{ color:#555555 !important; }
+    .why-row .why-inner{ max-height:none !important; padding:4px 14px 16px !important; color:#333333 !important; overflow:visible !important; }
+    .why-row .why-inner b{ color:#141414 !important; }
+    a{ color:#ad1457 !important; }
+
+    .kpi-grid, .chart-row, .rec-grid, .table-box, .panel-box, .event-chip{ page-break-inside: avoid; }
+    canvas{ max-width:100% !important; }
+  }
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<!-- ======================================================= -->
+<!-- INTRO VIEW                                                -->
+<!-- ======================================================= -->
+<div id="intro-view">
+
+  <div class="ticker-wrap">
+    <div class="ticker" id="ticker"></div>
+  </div>
+
+  <div class="hero-inner">
+    <header class="hero">
+      <span class="eyebrow">Restriction Optimizer</span>
+      <h1 class="display">Stop losing nights to <em>the wrong</em> restriction.</h1>
+      <p class="lede">Upload a PriceLabs export — or any spreadsheet with dates, min-stay, and CTA/CTD flags — and see exactly which nights are over-restricted, under-restricted, or stuck as unsellable orphan gaps.</p>
+      <div class="hero-cta">
+        <button class="btn btn-primary" id="launch-btn">Open the tool →</button>
+        <span class="note">No login. No data leaves your browser.</span>
+      </div>
+    </header>
+  </div>
+
+  <div class="wrap">
+    <section class="band" id="samples-band">
+      <div class="band-head">
+        <div>
+          <span class="eyebrow">Try it first</span>
+          <h2>Three sample portfolios, ready to load.</h2>
+        </div>
+        <p>Each one is a synthetic 90-day dataset shaped like a real PriceLabs restrictions export, built to show a different min-stay / CTA-CTD pattern.</p>
+      </div>
+      <div class="sample-strip" id="intro-sample-strip"></div>
+    </section>
+  </div>
+
+  <footer class="cta-band">
+    <h2>Bring your own restriction data.</h2>
+    <p>Upload a file, match a few columns, and see which nights need a different min-stay or gap rule.</p>
+    <button class="btn btn-primary" id="launch-btn-2">Open the tool →</button>
+  </footer>
+
+  <div class="attribution-footer">
+    <span class="eyebrow attribution-eyebrow">Built as an applied project by Charlene Mae Galang</span>
+    <div class="attribution-banner">This is a hands-on project I built to demonstrate pricing strategy, demand forecasting &amp; revenue optimization skills using AI tools.</div>
+    <a class="attribution-connect" href="https://www.linkedin.com/in/charlene-mae-galang-02054b115/" target="_blank" rel="noopener noreferrer">Let's connect — reach out about opportunities</a>
+  </div>
+</div>
+
+<!-- ======================================================= -->
+<!-- TOOL VIEW                                                 -->
+<!-- ======================================================= -->
+<div id="tool-view" class="hidden">
+  <div class="topbar">
+    <div class="brand"><span class="mark"></span><span>Restriction Optimizer | Build in Public Series</span></div>
+    <button class="btn btn-ghost btn-small" id="back-to-intro">← Back to intro</button>
+  </div>
+
+  <div class="tool-main">
+
+    <!-- STAGE 1: upload -->
+    <div id="stage-upload">
+      <h2 class="stage-title">Bring in your restriction data</h2>
+      <p class="stage-sub">Upload a PriceLabs export or any Excel/CSV file with a date column and your min-stay setting. CTA, CTD, occupancy, ADR, and a demand/pace score are optional but unlock more of the analysis.</p>
+
+      <div class="dropzone" id="dropzone">
+        <div class="icon">⇪</div>
+        <h3>Drop a file here, or click to browse</h3>
+        <p>.xlsx, .xls, or .csv — processed entirely in your browser</p>
+        <input type="file" id="file-input" accept=".xlsx,.xls,.csv">
+      </div>
+
+      <div class="or-divider">or start with a sample</div>
+      <div class="sample-buttons" id="sample-buttons"></div>
+    </div>
+
+    <!-- STAGE 2: column mapping -->
+    <div id="stage-map" class="hidden">
+      <h2 class="stage-title">Match your columns</h2>
+      <p class="stage-sub">The tool made its best guess below. Adjust anything that's wrong — Date and Min Stay are required, everything else is optional and unlocks more of the analysis.</p>
+
+      <div class="map-grid" id="map-grid"></div>
+
+      <div class="section-title" style="margin-top:0;">Preview</div>
+      <p class="section-sub">First rows of the file, as read.</p>
+      <div class="preview-table-wrap"><table class="preview" id="preview-table"></table></div>
+
+      <div class="stage-actions">
+        <button class="btn btn-primary" id="analyze-btn">Analyze data →</button>
+        <button class="btn btn-ghost" id="map-back-btn">Choose a different file</button>
+      </div>
+    </div>
+
+    <!-- STAGE 3: dashboard -->
+    <div id="stage-dash" class="hidden">
+      <div class="print-only" id="print-header"></div>
+      <div class="dash-head">
+        <div>
+          <h2 class="stage-title" id="dash-title">Analysis</h2>
+          <p class="stage-sub" id="dash-sub" style="margin-bottom:0;"></p>
+        </div>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-small" id="reset-edits-btn">↺ Reset edits</button>
+          <button class="btn btn-ghost btn-small" id="export-pdf-btn">⬇ Export PDF</button>
+          <button class="btn btn-ghost btn-small" id="new-data-btn">Load different data</button>
+        </div>
+      </div>
+
+      <div id="roomtype-bar" class="hidden"></div>
+      <div id="leadbucket-bar" class="hidden"></div>
+
+      <div class="kpi-grid" id="kpi-grid"></div>
+
+      <div class="table-box" id="opportunity-box">
+        <div class="collapsible-header open" data-collapse-target="opportunity-body">
+          <div class="collapsible-header-main">
+            <div class="section-title">Restriction changes worth making</div>
+            <p class="section-sub" style="margin-bottom:0;">Nights with the widest gap between your current restriction and what demand supports. Select nights to bulk-edit, or apply a single night's recommendation directly.</p>
+          </div>
+          <div style="display:flex; align-items:center; gap:12px; flex-shrink:0;">
+            <button class="btn btn-ghost btn-small no-toggle" id="export-csv-btn" title="Matches PriceLabs' Date Specific Overrides upload columns. Map Listing Id and PMS Name on the upload screen first, or those cells will be blank.">⬇ Export for PriceLabs</button>
+            <span class="collapse-chevron">▸</span>
+          </div>
+        </div>
+        <div class="collapsible-body" id="opportunity-body" style="margin-top:16px;">
+          <div id="session-tally" class="hidden"></div>
+          <div id="opp-status-filter" class="check-grid" style="margin-bottom:14px;"></div>
+          <div id="recent-changes" class="hidden"></div>
+          <div id="bulk-bar" class="hidden"></div>
+          <div style="overflow:auto;"><table class="data" id="opportunity-table"></table></div>
+        </div>
+      </div>
+
+      <div class="rec-grid" id="rec-grid"></div>
+
+      <div class="chart-row">
+        <div class="panel-box">
+          <h3>Min stay vs. demand over time</h3>
+          <p class="sub">Your current min-stay setting against the underlying demand index. Colored dots mark flagged nights — hover for details.</p>
+          <canvas id="minstay-chart"></canvas>
+        </div>
+        <div class="panel-box">
+          <h3>Restriction alignment</h3>
+          <p class="sub">How many nights are aligned, over-restricted, under-restricted, or orphan-risk.</p>
+          <canvas id="alignment-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="panel-box hidden" id="leadstatus-panel" style="margin-bottom:32px;">
+        <h3>Status by booking window</h3>
+        <p class="sub">Where restriction problems concentrate as check-in approaches — a healthy portfolio should show fewer flagged nights the closer you get to short lead.</p>
+        <canvas id="leadstatus-chart"></canvas>
+      </div>
+
+      <div class="table-box hidden" id="evidence-box">
+        <button class="collapsible-header" data-collapse-target="evidence-body">
+          <div>
+            <div class="section-title">Historical conversion evidence</div>
+            <p class="section-sub" style="margin-bottom:0;">Actual booking outcomes from this portfolio's history, grouped by demand tier and the min-stay setting in effect at the time — the data behind the "why" panel above, in one place.</p>
+          </div>
+          <span class="collapse-chevron">▸</span>
+        </button>
+        <div class="collapsible-body" id="evidence-body" style="display:none;">
+          <p class="section-sub">Rates in <span style="color:var(--muted);">gray</span> have too small a sample to trust yet.</p>
+          <div style="overflow:auto;"><table class="data" id="evidence-table"></table></div>
+        </div>
+      </div>
+
+      <div class="panel-box" id="events-panel" style="margin-bottom:28px;">
+        <button class="collapsible-header" data-collapse-target="events-body">
+          <div>
+            <h3 style="margin:0 0 4px;">Local events</h3>
+            <p class="sub" style="margin:0;">Add events you know are happening nearby — the tool checks whether your min-stay / CTA-CTD settings actually protected those nights.</p>
+          </div>
+          <span class="collapse-chevron">▸</span>
+        </button>
+        <div class="collapsible-body" id="events-body" style="display:none; margin-top:16px;">
+          <div class="event-form">
+            <input type="text" id="event-name-input" placeholder="Event name, e.g. Riverfront Music Festival">
+            <input type="date" id="event-start-input">
+            <input type="date" id="event-end-input">
+            <select id="event-impact-input">
+              <option value="high">High impact</option>
+              <option value="medium" selected>Medium impact</option>
+              <option value="low">Low impact</option>
+            </select>
+            <button class="btn btn-primary btn-small" id="add-event-btn">+ Add event</button>
+          </div>
+          <div class="check-grid" id="events-list" style="margin-top:16px;"></div>
+        </div>
+      </div>
+
+      <div class="table-box hidden" id="event-impact-box">
+        <div class="section-title">Event impact</div>
+        <p class="section-sub">How your restrictions handled each event window, compared to your typical nights.</p>
+        <div style="overflow:auto;"><table class="data" id="event-impact-table"></table></div>
+      </div>
+
+      <div class="table-box hidden" id="roomtype-box">
+        <div class="section-title">By room type / rate plan</div>
+        <p class="section-sub">Restriction alignment broken out per room type or rate plan.</p>
+        <div style="overflow:auto;"><table class="data" id="roomtype-table"></table></div>
+      </div>
+
+      <div class="table-box hidden" id="listing-box">
+        <div class="section-title">By listing</div>
+        <p class="section-sub">Restriction alignment broken out per property in the file.</p>
+        <div style="overflow:auto;"><table class="data" id="listing-table"></table></div>
+      </div>
+    </div>
+
+    <div class="attribution-footer" style="padding-top:40px; border-top:1px solid var(--line); margin-top:20px;">
+      <span class="eyebrow attribution-eyebrow">Built as an applied project by Charlene Mae Galang</span>
+      <div class="attribution-banner">This is a hands-on project I built to demonstrate pricing strategy, demand forecasting &amp; revenue optimization skills using AI tools.</div>
+      <a class="attribution-connect" href="https://www.linkedin.com/in/charlene-mae-galang-02054b115/" target="_blank" rel="noopener noreferrer">Let's connect — reach out about opportunities</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     UTILITIES
+  ============================================================ */
+  const $ = (sel, root=document) => root.querySelector(sel);
+  const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+  let toastTimer = null;
+  function showToast(message){
+    const el = $("#toast");
+    if(!el) return;
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=> el.classList.remove("show"), 4200);
+  }
+
+  function mulberry32(seed){
+    return function(){
+      seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function fmtMoney(n){
+    if(n === null || n === undefined || isNaN(n)) return "—";
+    return "$" + n.toLocaleString(undefined, {maximumFractionDigits:0});
+  }
+  function fmtPct(n, digits=1){
+    if(n === null || n === undefined || isNaN(n)) return "—";
+    return n.toFixed(digits) + "%";
+  }
+  function fmtNights(n, digits=1){
+    if(n === null || n === undefined || isNaN(n)) return "—";
+    return n.toFixed(digits) + " nt";
+  }
+  function average(arr){
+    const clean = arr.filter(v => typeof v === "number" && !isNaN(v));
+    if(!clean.length) return null;
+    return clean.reduce((a,b)=>a+b,0) / clean.length;
+  }
+  function toNumber(v){
+    if(typeof v === "number") return v;
+    if(v === null || v === undefined || v === "") return NaN;
+    const cleaned = String(v).replace(/[$,%\s]/g, "");
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? NaN : n;
+  }
+  function toBool(v){
+    if(typeof v === "boolean") return v;
+    if(v === null || v === undefined || v === "") return false;
+    const s = String(v).trim().toLowerCase();
+    return s === "true" || s === "yes" || s === "y" || s === "1" || s === "closed";
+  }
+  function toDate(v){
+    if(v instanceof Date) return v;
+    if(typeof v === "number"){
+      const epoch = new Date(Date.UTC(1899, 11, 30));
+      return new Date(epoch.getTime() + v * 86400000);
+    }
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function fmtDate(d){
+    if(!d) return "—";
+    return d.toLocaleDateString(undefined, {month:"short", day:"numeric"});
+  }
+  function isWeekend(d){
+    const day = d.getDay();
+    return day === 0 || day === 5 || day === 6;
+  }
+  // shared demand-tier thresholds — single source of truth so the recommendation logic and
+  // the historical-evidence lookup (below) always bucket demand the same way.
+  const DEMAND_TIER_MID = 42, DEMAND_TIER_HIGH = 72;
+  function idealMinStay(demand){
+    if(demand >= DEMAND_TIER_HIGH) return 3;
+    if(demand >= DEMAND_TIER_MID) return 2;
+    return 1;
+  }
+  function demandTierOf(demand){
+    if(demand >= DEMAND_TIER_HIGH) return `High (${DEMAND_TIER_HIGH}+)`;
+    if(demand >= DEMAND_TIER_MID) return `Mid (${DEMAND_TIER_MID}\u2013${DEMAND_TIER_HIGH-1})`;
+    return `Low (<${DEMAND_TIER_MID})`;
+  }
+
+  // Single source of truth for "today" — computed fresh on every call (not cached) so the
+  // sample generator's 90-day window and the lead-time/booking-window math always agree,
+  // even if a browser tab is left open across midnight between page load and a sample click.
+  function today(){
+    const d = new Date();
+    d.setHours(0,0,0,0);
+    return d;
+  }
+  function leadDaysFor(date){
+    return Math.round((dateOnly(date) - dateOnly(today())) / 86400000);
+  }
+  function leadBucketFor(days){
+    if(days === null || days === undefined || isNaN(days)) return "unknown";
+    if(days < 0) return "past";
+    if(days < 14) return "short";
+    if(days < 60) return "mid";
+    return "long";
+  }
+  const LEAD_BUCKET_LABEL = {
+    long:"Long lead (60+ days out)", mid:"Mid lead (14\u201359 days out)",
+    short:"Short lead (0\u201313 days out)", past:"Past dates", unknown:"Unknown"
+  };
+  const LEAD_BUCKET_SHORT_LABEL = {
+    long:"Long (60+d)", mid:"Mid (14\u201359d)", short:"Short (0\u201313d)", past:"Past", unknown:"Unknown"
+  };
+  function isoDate(d){
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  function csvEscape(v){
+    const s = String(v===null||v===undefined? "":v);
+    return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+  }
+  let rowIdCounter = 1;
+  function nextRowId(){ return "r" + (rowIdCounter++); }
+
+  /* ============================================================
+     SAMPLE DATA GENERATION
+  ============================================================ */
+  const SAMPLES = [
+    {
+      id: "beach",
+      tag: "Leisure · Coastal",
+      name: "Crystal Beach Condo Portfolio, Destin FL",
+      blurb: "A fixed weekend-only min-stay policy that ignores the fall spike around the Destin Seafood Festival and the month-long Fishing Rodeo — leaving high-demand nights under-restricted, while the same 2-night weekend minimum overshoots demand once the late-window shoulder season sets in.",
+      seed: 1001,
+      baseDemand: 46,
+      seasonalAmp: 30,
+      weekendBonus: 16,
+      baseAdr: 240,
+      adrAmp: 130,
+      policyWeekendMinStay: 2,
+      policyWeekdayMinStay: 1,
+      usesSeasonalBump: false,
+      shoulderStart: 75,
+      shoulderDrop: 25,
+      roomTypes: [
+        {name:"Studio", mult:0.68},
+        {name:"1BR Ocean View", mult:1.0},
+        {name:"2BR Penthouse", mult:1.65}
+      ],
+      events: [
+        {name:"Destin Seafood Festival", month:9, startDay:3, endDay:5, impact:"high"},
+        {name:"Destin Fishing Rodeo", month:9, startDay:1, endDay:31, impact:"medium"}
+      ]
+    },
+    {
+      id: "urban",
+      tag: "Urban · Weekday business",
+      name: "Rainey Street Loft Portfolio, Austin TX",
+      blurb: "A flat 2-night minimum every day of the week — fine on quiet Tuesdays, but needlessly turning away short weekday business trips while under-shooting demand during ACL and F1, then staying stuck at 2 nights straight through a quiet late-window stretch where demand barely supports one.",
+      seed: 2002,
+      baseDemand: 55,
+      seasonalAmp: 14,
+      weekendBonus: -6,
+      baseAdr: 165,
+      adrAmp: 35,
+      policyWeekendMinStay: 2,
+      policyWeekdayMinStay: 2,
+      usesSeasonalBump: false,
+      shoulderStart: 75,
+      shoulderDrop: 25,
+      roomTypes: [
+        {name:"Queen Studio", mult:0.78},
+        {name:"1BR Standard", mult:1.0},
+        {name:"2BR Loft", mult:1.42}
+      ],
+      events: [
+        {name:"ACL Music Festival", month:9, startDay:2, endDay:11, impact:"high"},
+        {name:"F1 United States Grand Prix (COTA)", month:9, startDay:18, endDay:20, impact:"high"}
+      ]
+    },
+    {
+      id: "mountain",
+      tag: "Leisure · Weekend-driven",
+      name: "Black Mountain Cabin Portfolio, NC",
+      blurb: "A seasonal min-stay bump that fires by the calendar instead of by demand — overshooting some shoulder weekends while leaving the LEAF Festival and Ag Fair windows exposed to orphan gaps.",
+      seed: 3003,
+      baseDemand: 40,
+      seasonalAmp: 26,
+      weekendBonus: 20,
+      baseAdr: 210,
+      adrAmp: 95,
+      policyWeekendMinStay: 3,
+      policyWeekdayMinStay: 1,
+      usesSeasonalBump: true,
+      roomTypes: [
+        {name:"A-Frame Loft", mult:0.72},
+        {name:"2BR Cabin", mult:1.0},
+        {name:"4BR Chalet", mult:1.8}
+      ],
+      events: [
+        {name:"WNC Agricultural Fair", month:8, startDay:5, endDay:14, impact:"high"},
+        {name:"LEAF Global Arts Festival", month:9, startDay:16, endDay:19, impact:"medium"}
+      ]
+    }
+  ];
+
+  function getSampleStart(){
+    return today();
+  }
+
+  function generateSample(cfg){
+    const rand = mulberry32(cfg.seed);
+    const rows = [];
+    const start = getSampleStart();
+    const eventWindows = buildSampleEvents(cfg);
+
+    // pass 1: demand, adr, current policy restriction per room type
+    const raw = [];
+    for(let i=0;i<90;i++){
+      const d = new Date(start.getTime() + i*86400000);
+      const weekend = isWeekend(d);
+      const seasonal = Math.sin((i/90)*Math.PI) * cfg.seasonalAmp;
+      const inEvent = eventWindows.find(ev => d >= ev.start && d <= new Date(ev.end.getTime()+86399999));
+      const eventBump = inEvent ? (inEvent.impact === "high" ? 26 : inEvent.impact === "medium" ? 15 : 7) : 0;
+
+      cfg.roomTypes.forEach(rt=>{
+        const noise = (rand()-0.5) * 16;
+        let demand = cfg.baseDemand + seasonal + (weekend? cfg.weekendBonus:0) + eventBump + noise;
+        // a late-window shoulder-season lull, where demand tapers off but a fixed min-stay
+        // policy doesn't — this is what actually produces over-restricted nights in the sample
+        // data, rather than only the under-restriction that a rising-demand curve alone creates.
+        if(cfg.shoulderStart !== undefined && i >= cfg.shoulderStart){
+          demand -= cfg.shoulderDrop;
+        }
+        demand = Math.min(98, Math.max(4, Math.round(demand)));
+
+        const adrNoise = (rand()-0.5) * 14 * rt.mult;
+        let adr = (cfg.baseAdr + Math.sin((i/90)*Math.PI)*cfg.adrAmp + adrNoise) * rt.mult;
+        if(weekend) adr *= 1.08;
+        adr = Math.max(35, Math.round(adr));
+
+        // current policy min stay — deliberately imperfect / calendar-based rather than demand-reactive
+        let currentMinStay = weekend ? cfg.policyWeekendMinStay : cfg.policyWeekdayMinStay;
+        if(cfg.usesSeasonalBump && seasonal > cfg.seasonalAmp*0.55){
+          currentMinStay += 1; // blanket seasonal bump, not tied to the actual event windows
+        }
+        currentMinStay = Math.min(5, Math.max(1, currentMinStay));
+
+        // CTA / CTD: lightly randomized, more likely on high-current-minstay nights
+        const cta = rand() < (0.10 + (currentMinStay>=3 ? 0.10:0));
+        const ctd = rand() < (0.08 + (currentMinStay>=3 ? 0.08:0));
+
+        // comp-set benchmark: what nearby comparable listings are requiring on a similarly-timed,
+        // similarly-demanded night. Tracks the same demand-tier logic as our own recommendation
+        // but with independent noise, so it can agree with, or contradict, the internal heuristic.
+        let marketMinStay = idealMinStay(demand) + (rand() < 0.3 ? (rand()<0.5?-1:1) : 0);
+        marketMinStay = Math.min(4, Math.max(1, marketMinStay));
+
+        raw.push({date:d, roomType:rt.name, weekend, demand, adr, currentMinStay, cta, ctd, inEvent: !!inEvent, marketMinStay});
+      });
+    }
+
+    // pass 2: booked occupancy reacts to how well the current min-stay matches demand —
+    // a night that's over-restricted relative to demand books up more slowly. Final status,
+    // orphan-gap detection, and lead-time classification are all computed later in
+    // computeOrphanAndStatus(), the single source of truth shared with uploaded data.
+    for(let i=0;i<raw.length;i++){
+      const r = raw[i];
+      const ideal = idealMinStay(r.demand);
+      const mismatch = r.currentMinStay - ideal;
+      let occ = (r.demand/100) - Math.max(0, mismatch)*0.09 + (rand()-0.5)*0.08;
+      occ = Math.min(0.97, Math.max(0.04, occ));
+      r.bookedOcc = Math.round(occ*1000)/1000;
+    }
+
+    return raw.map(r=>({
+      _id: nextRowId(),
+      date: r.date,
+      listing: cfg.name,
+      roomType: r.roomType,
+      minStay: r.currentMinStay,
+      cta: r.cta,
+      ctd: r.ctd,
+      demand: r.demand,
+      bookedOcc: r.bookedOcc,
+      adr: r.adr,
+      marketMinStay: r.marketMinStay,
+      isBookedRaw: null
+    }));
+  }
+
+  // 120 days of already-happened nights for the same portfolio, used only to build the
+  // historical conversion-rate evidence table — never mixed into the actionable dataset.
+  // The min-stay actually in effect is allowed to vary night to night (as it realistically
+  // would have), which is what creates enough coverage across min-stay values at each demand
+  // level to compare conversion rates against.
+  function generateHistoricalSample(cfg){
+    const rand = mulberry32(cfg.seed + 7919);
+    const rows = [];
+    const start = new Date(today().getTime() - 120*86400000);
+    for(let i=0;i<120;i++){
+      const d = new Date(start.getTime() + i*86400000);
+      const weekend = isWeekend(d);
+      const seasonal = Math.sin((i/120)*Math.PI) * cfg.seasonalAmp;
+
+      cfg.roomTypes.forEach(rt=>{
+        const noise = (rand()-0.5) * 16;
+        let demand = cfg.baseDemand + seasonal + (weekend? cfg.weekendBonus:0) + noise;
+        demand = Math.min(98, Math.max(4, Math.round(demand)));
+
+        const adrNoise = (rand()-0.5) * 14 * rt.mult;
+        let adr = (cfg.baseAdr + Math.sin((i/120)*Math.PI)*cfg.adrAmp + adrNoise) * rt.mult;
+        if(weekend) adr *= 1.08;
+        adr = Math.max(35, Math.round(adr));
+
+        let minStay = weekend ? cfg.policyWeekendMinStay : cfg.policyWeekdayMinStay;
+        // historically the policy wasn't perfectly consistent — occasional deviations are what
+        // give us coverage across multiple min-stay values at the same demand level to compare
+        if(rand() < 0.35){ minStay = minStay + (rand()<0.5?-1:1); }
+        minStay = Math.min(4, Math.max(1, minStay));
+
+        const ideal = idealMinStay(demand);
+        const mismatch = minStay - ideal;
+        // booking probability: peaks near the ideal min stay; an overly long min stay costs more
+        // conversion than a short one gains, mirroring real booking behavior
+        let prob = 0.20 + (demand/100)*0.55 - Math.max(0, mismatch)*0.16 + Math.max(0, -mismatch)*0.04 + (rand()-0.5)*0.10;
+        prob = Math.min(0.97, Math.max(0.03, prob));
+        const converted = rand() < prob;
+        const bookedOcc = converted ? (0.92 + rand()*0.08) : (rand()*0.35);
+
+        rows.push({
+          _id: nextRowId(), date:d, listing:cfg.name, roomType:rt.name,
+          minStay, cta:false, ctd:false, adr,
+          bookedOcc: Math.round(bookedOcc*1000)/1000,
+          demand, marketMinStay: NaN, isBookedRaw: null
+        });
+      });
+    }
+    return rows;
+  }
+
+  let eventUidCounter = 1;
+  function makeEventId(){ return "ev" + (eventUidCounter++); }
+
+  function nextOccurrence(month, startDay, endDay, referenceDate){
+    const year = referenceDate.getFullYear();
+    let start = new Date(year, month, startDay);
+    let end = new Date(year, month, endDay);
+    if(end < referenceDate){
+      start = new Date(year+1, month, startDay);
+      end = new Date(year+1, month, endDay);
+    }
+    return {start, end};
+  }
+
+  function buildSampleEvents(cfg){
+    const today = getSampleStart();
+    const windowEnd = new Date(today.getTime() + 89*86400000);
+    const events = [];
+    (cfg.events||[]).forEach(e=>{
+      const occ = nextOccurrence(e.month, e.startDay, e.endDay, today);
+      if(occ.end >= today && occ.start <= windowEnd){
+        events.push({ id: makeEventId(), name: e.name, start: occ.start, end: occ.end, impact: e.impact });
+      }
+    });
+    return events;
+  }
+
+  /* ============================================================
+     TICKER (intro view)
+  ============================================================ */
+  function buildTicker(){
+    const el = $("#ticker");
+    const items = [];
+    SAMPLES.forEach(cfg=>{
+      const rows = generateSample(cfg);
+      computeOrphanAndStatus(rows);
+      const orphanCount = rows.filter(r=>r.orphanRisk).length;
+      const misaligned = rows.filter(r=>r.status==="over"||r.status==="under").length;
+      const pct = (misaligned/rows.length*100);
+      const cls = pct >= 20 ? "up" : "down";
+      const arrow = pct >= 20 ? "▲" : "▼";
+      items.push(`<span>${cfg.name} <b>${orphanCount} orphan nts</b> <span class="${cls}">${arrow} ${pct.toFixed(0)}% misaligned</span></span>`);
+    });
+    el.innerHTML = items.join("") + items.join("");
+  }
+
+  /* ============================================================
+     INTRO SAMPLE CARDS
+  ============================================================ */
+  function buildIntroSampleCards(){
+    const wrap = $("#intro-sample-strip");
+    wrap.innerHTML = SAMPLES.map((cfg, i)=>{
+      const rows = generateSample(cfg);
+      computeOrphanAndStatus(rows);
+      const avgMinStay = average(rows.map(r=>r.minStay));
+      const orphanCount = rows.filter(r=>r.orphanRisk).length;
+      return `
+        <button type="button" class="sample-card" data-sample="${i}">
+          <span class="tag">${cfg.tag}</span>
+          <h3>${cfg.name}</h3>
+          <p>${cfg.blurb}</p>
+          <div class="stat-row">
+            <div class="stat"><b>${fmtNights(avgMinStay)}</b><span>avg. min stay</span></div>
+            <div class="stat"><b>${orphanCount}</b><span>orphan-risk nights</span></div>
+          </div>
+          <div class="cta-hint">Load this portfolio →</div>
+        </button>`;
+    }).join("");
+
+    $$(".sample-card", wrap).forEach(card=>{
+      card.addEventListener("click", ()=>{
+        const cfg = SAMPLES[parseInt(card.dataset.sample,10)];
+        const rows = generateSample(cfg);
+        const historicalRows = generateHistoricalSample(cfg);
+        const events = buildSampleEvents(cfg);
+        showTool();
+        loadRowsDirect(rows, cfg.name, events, historicalRows);
+      });
+    });
+  }
+
+  /* ============================================================
+     VIEW SWITCHING
+  ============================================================ */
+  function showTool(){
+    $("#intro-view").classList.add("hidden");
+    $("#tool-view").classList.remove("hidden");
+    window.scrollTo({top:0});
+  }
+  function showIntro(){
+    $("#tool-view").classList.add("hidden");
+    $("#intro-view").classList.remove("hidden");
+    window.scrollTo({top:0});
+  }
+  $("#launch-btn").addEventListener("click", showTool);
+  $("#launch-btn-2").addEventListener("click", showTool);
+  $("#back-to-intro").addEventListener("click", showIntro);
+
+  /* ============================================================
+     TOOL STAGES
+  ============================================================ */
+  const stages = {
+    upload: $("#stage-upload"),
+    map: $("#stage-map"),
+    dash: $("#stage-dash")
+  };
+  function goToStage(name){
+    Object.values(stages).forEach(s=>s.classList.add("hidden"));
+    stages[name].classList.remove("hidden");
+  }
+
+  $("#map-back-btn").addEventListener("click", ()=> goToStage("upload"));
+  $("#new-data-btn").addEventListener("click", ()=> goToStage("upload"));
+
+  $("#export-pdf-btn").addEventListener("click", ()=>{
+    const now = new Date();
+    const header = $("#print-header");
+    const label = escapeHtml(dashState.label || "Analysis");
+    const roomNote = dashState.activeRoomType && dashState.activeRoomType!=="__all__" ? ` · room type: ${escapeHtml(dashState.activeRoomType)}` : "";
+    header.innerHTML = `
+      <h1>Restriction Optimizer Report</h1>
+      <p>${label}${roomNote} · Generated ${now.toLocaleDateString(undefined,{year:"numeric",month:"long",day:"numeric"})} at ${now.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"})}</p>
+    `;
+    window.print();
+  });
+
+  (function buildToolSampleButtons(){
+    const wrap = $("#sample-buttons");
+    wrap.innerHTML = SAMPLES.map((cfg, i)=>`
+      <button class="sample-btn" data-sample="${i}">
+        <span class="tag">${cfg.tag}</span>
+        <h4>${cfg.name}</h4>
+        <p>${cfg.blurb}</p>
+      </button>`).join("");
+    $$(".sample-btn", wrap).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const cfg = SAMPLES[parseInt(btn.dataset.sample,10)];
+        const rows = generateSample(cfg);
+        const historicalRows = generateHistoricalSample(cfg);
+        const events = buildSampleEvents(cfg);
+        loadRowsDirect(rows, cfg.name, events, historicalRows);
+      });
+    });
+  })();
+
+  /* ============================================================
+     FILE HANDLING
+  ============================================================ */
+  const dropzone = $("#dropzone");
+  const fileInput = $("#file-input");
+  dropzone.addEventListener("click", ()=> fileInput.click());
+  fileInput.addEventListener("change", e=>{
+    if(e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+  });
+  ["dragenter","dragover"].forEach(evt=>{
+    dropzone.addEventListener(evt, e=>{ e.preventDefault(); dropzone.classList.add("drag"); });
+  });
+  ["dragleave","drop"].forEach(evt=>{
+    dropzone.addEventListener(evt, e=>{ e.preventDefault(); dropzone.classList.remove("drag"); });
+  });
+  dropzone.addEventListener("drop", e=>{
+    const f = e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) handleFile(f);
+  });
+
+  let rawHeaders = [];
+  let rawRows = [];
+  let sourceLabel = "";
+
+  function handleFile(file){
+    sourceLabel = file.name;
+    const reader = new FileReader();
+    reader.onload = function(e){
+      try{
+        const data = new Uint8Array(e.target.result);
+        const wb = XLSX.read(data, {type:"array", cellDates:true});
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const json = XLSX.utils.sheet_to_json(sheet, {defval:""});
+        if(!json.length){
+          showToast("That file doesn't seem to have any data rows on the first sheet.");
+          return;
+        }
+        rawHeaders = Object.keys(json[0]);
+        rawRows = json;
+        openMappingStage();
+      }catch(err){
+        console.error(err);
+        showToast("Couldn't read that file. Try exporting it as .xlsx or .csv and uploading again.");
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function loadRowsDirect(rows, label, events, historicalRows){
+    sourceLabel = label;
+    renderDashboard(rows, label, {fromSample:true, events: events||[], historicalRows: historicalRows||[]});
+  }
+
+  /* ============================================================
+     COLUMN MAPPING
+  ============================================================ */
+  const BOOKED_THRESHOLD = 0.90; // occupancy at/above this is treated as effectively sold — restriction changes no longer matter
+  const FIELD_DEFS = [
+    {key:"date", label:"Date", required:true, keywords:["date","night","day","check-in","checkin"]},
+    {key:"minStay", label:"Min stay / min LOS", required:true, keywords:["minimum stay","min stay","minstay","min los","minlos","min nights","min length of stay"]},
+    {key:"cta", label:"Closed to arrival (CTA)", required:false, keywords:["cta","closed to arrival","check in"]},
+    {key:"ctd", label:"Closed to departure (CTD)", required:false, keywords:["ctd","closed to departure","check out"]},
+    {key:"isBooked", label:"Already booked? (Y/N)", required:false, keywords:["is booked","already booked","reservation status","reserved","booking status"]},
+    {key:"bookedOcc", label:"Booked occupancy", required:false, keywords:["your booked occupancy","booked_occupancy","booked occupancy","occ","occupancy","booked"]},
+    {key:"adr", label:"Rate / ADR", required:false, keywords:["final price","last seen price","your price","nightly rate","adr","price","rate","nightly"]},
+    {key:"demand", label:"Demand / pace score (0-100)", required:false, keywords:["market occupancy","demand","pace","pickup","demand index","demand score"]},
+    {key:"marketMinStay", label:"Comp-set / market avg min stay", required:false, keywords:["market min stay","comp set","comp min stay","competitor min stay","neighborhood min stay","market avg min stay"]},
+    {key:"roomType", label:"Room type / rate plan", required:false, keywords:["room type","rate plan","room category","unit type","plan","room"]},
+    {key:"listing", label:"Listing / property name", required:false, keywords:["listing name","property name","listing","property","name","unit"]},
+    {key:"listingId", label:"PriceLabs Listing Id (for CSV export)", required:false, keywords:["listing id","listing_id","pricelabs id","pl id"]},
+    {key:"pmsName", label:"PMS Name (for CSV export)", required:false, keywords:["pms name","pms","channel manager","property management system"]}
+  ];
+
+  function guessColumn(headers, keywords, taken){
+    const lower = headers.map(h=> String(h).toLowerCase());
+    for(const kw of keywords){
+      const idx = lower.findIndex((h,i)=> h.includes(kw) && !taken.has(headers[i]));
+      if(idx !== -1) return headers[idx];
+    }
+    return "";
+  }
+
+  let currentMapping = {};
+
+  function openMappingStage(){
+    const order = ["date","minStay","cta","ctd","isBooked","bookedOcc","adr","demand","marketMinStay","roomType","listingId","pmsName","listing"];
+    const taken = new Set();
+    const guesses = {};
+    order.forEach(key=>{
+      const def = FIELD_DEFS.find(f=>f.key===key);
+      const g = guessColumn(rawHeaders, def.keywords, taken);
+      guesses[key] = g;
+      if(g) taken.add(g);
+    });
+    currentMapping = guesses;
+
+    const grid = $("#map-grid");
+    grid.innerHTML = FIELD_DEFS.map(def=>{
+      const options = ['<option value="">— not in this file —</option>']
+        .concat(rawHeaders.map(h=> `<option value="${escapeAttr(h)}" ${guesses[def.key]===h?"selected":""}>${escapeHtml(h)}</option>`))
+        .join("");
+      return `
+        <div class="map-field">
+          <label>${def.label}${def.required? ' <span class="req">*</span>':''}</label>
+          <select data-field="${def.key}">${options}</select>
+        </div>`;
+    }).join("");
+
+    $$("select", grid).forEach(sel=>{
+      sel.addEventListener("change", ()=>{
+        currentMapping[sel.dataset.field] = sel.value;
+      });
+    });
+
+    const table = $("#preview-table");
+    const previewRows = rawRows.slice(0,6);
+    table.innerHTML =
+      "<thead><tr>" + rawHeaders.map(h=>`<th>${escapeHtml(h)}</th>`).join("") + "</tr></thead>" +
+      "<tbody>" + previewRows.map(r=>
+        "<tr>" + rawHeaders.map(h=>`<td>${escapeHtml(String(r[h]))}</td>`).join("") + "</tr>"
+      ).join("") + "</tbody>";
+
+    goToStage("map");
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  function escapeAttr(s){ return escapeHtml(s); }
+
+  function dateOnly(d){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); }
+  function isWithinEvent(d, ev){
+    if(!d || !ev) return false;
+    const dm = dateOnly(d);
+    return dm >= dateOnly(ev.start) && dm <= dateOnly(ev.end);
+  }
+
+  /* ---- local events ---- */
+  const eventNameInput = $("#event-name-input");
+  const eventStartInput = $("#event-start-input");
+  [eventNameInput, eventStartInput].forEach(inp=>{
+    inp.addEventListener("input", ()=> inp.classList.remove("input-error"));
+  });
+
+  $("#add-event-btn").addEventListener("click", ()=>{
+    const name = eventNameInput.value.trim();
+    const startVal = eventStartInput.value;
+    const endVal = $("#event-end-input").value;
+    const impact = $("#event-impact-input").value;
+
+    eventNameInput.classList.toggle("input-error", !name);
+    eventStartInput.classList.toggle("input-error", !startVal);
+
+    if(!name || !startVal){
+      showToast("Give the event a name and at least a start date.");
+      return;
+    }
+    const start = new Date(startVal + "T00:00:00");
+    const end = endVal ? new Date(endVal + "T00:00:00") : start;
+    if(end < start){
+      eventStartInput.classList.add("input-error");
+      $("#event-end-input").classList.add("input-error");
+      showToast("End date can't be before the start date.");
+      return;
+    }
+    dashState.events.push({ id: makeEventId(), name, start, end, impact });
+    eventNameInput.value = "";
+    eventStartInput.value = "";
+    $("#event-end-input").value = "";
+    $("#event-end-input").classList.remove("input-error");
+    showToast(`Added "${name}" — checking your restrictions against it now.`);
+    renderEventsList();
+    renderDashboardCore();
+  });
+
+  function renderEventsList(){
+    const wrap = $("#events-list");
+    if(!dashState.events.length){
+      wrap.innerHTML = '<span class="check-empty">No events added yet — add one above to see if your restrictions protected the demand.</span>';
+      return;
+    }
+    const note = (dashState.opts && dashState.opts.fromSample)
+      ? '<div class="check-empty" style="width:100%; margin-bottom:2px;">Pre-loaded with real, recurring annual events near this market.</div>'
+      : "";
+    wrap.innerHTML = note + dashState.events.map(e=>`
+      <span class="event-chip">
+        <span class="impact-${e.impact}">●</span> ${escapeHtml(e.name)} · ${fmtDate(e.start)}${e.end.getTime()!==e.start.getTime()? "–"+fmtDate(e.end):""}
+        <button data-remove="${e.id}" aria-label="Remove event">×</button>
+      </span>`).join("");
+    $$('button[data-remove]', wrap).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        dashState.events = dashState.events.filter(e=>e.id!==btn.dataset.remove);
+        renderEventsList();
+        renderDashboardCore();
+      });
+    });
+  }
+
+  $("#analyze-btn").addEventListener("click", ()=>{
+    if(!currentMapping.date || !currentMapping.minStay){
+      showToast("Date and Min stay are required to run the analysis.");
+      return;
+    }
+
+    const analyzed = rawRows.map(r=>{
+      const d = toDate(r[currentMapping.date]);
+      const minStay = Math.round(toNumber(r[currentMapping.minStay]));
+      const demandRaw = currentMapping.demand ? toNumber(r[currentMapping.demand]) : NaN;
+      const bookedOccRaw = currentMapping.bookedOcc ? toNumber(r[currentMapping.bookedOcc]) : NaN;
+      const bookedOcc = isNaN(bookedOccRaw) ? NaN : (bookedOccRaw > 1.5 ? bookedOccRaw/100 : bookedOccRaw);
+      // when no explicit demand column exists, approximate demand from booked occupancy
+      const demand = !isNaN(demandRaw) ? demandRaw : (!isNaN(bookedOcc) ? bookedOcc*100 : NaN);
+      const marketMinStayRaw = currentMapping.marketMinStay ? toNumber(r[currentMapping.marketMinStay]) : NaN;
+
+      return {
+        _id: nextRowId(),
+        date: d,
+        listing: currentMapping.listing ? r[currentMapping.listing] : sourceLabel,
+        roomType: currentMapping.roomType ? String(r[currentMapping.roomType]||"").trim() : "",
+        minStay: minStay,
+        cta: currentMapping.cta ? toBool(r[currentMapping.cta]) : false,
+        ctd: currentMapping.ctd ? toBool(r[currentMapping.ctd]) : false,
+        adr: currentMapping.adr ? toNumber(r[currentMapping.adr]) : NaN,
+        bookedOcc: bookedOcc,
+        demand: demand,
+        marketMinStay: marketMinStayRaw,
+        isBookedRaw: currentMapping.isBooked ? toBool(r[currentMapping.isBooked]) : null,
+        listingId: currentMapping.listingId ? String(r[currentMapping.listingId]||"").trim() : "",
+        pmsName: currentMapping.pmsName ? String(r[currentMapping.pmsName]||"").trim() : ""
+      };
+    }).filter(r => r.date && !isNaN(r.minStay));
+
+    if(!analyzed.length){
+      showToast("After matching those columns, no valid rows were left. Check that Date and Min stay contain readable values.");
+      return;
+    }
+    analyzed.sort((a,b)=> a.date - b.date);
+
+    // split out any past-dated rows in the upload — they're not actionable (you can't change
+    // history), but they're exactly what's needed to build the historical conversion evidence
+    // shown in each recommendation's "why" panel, so keep them for that instead of discarding.
+    const futureRows = analyzed.filter(r => leadDaysFor(r.date) >= 0);
+    const historicalRows = analyzed.filter(r => leadDaysFor(r.date) < 0);
+
+    if(!futureRows.length){
+      showToast("Every row in this file is a past date — nothing actionable to analyze. (They can still inform historical evidence if you include upcoming dates too.)");
+      return;
+    }
+    renderDashboard(futureRows, sourceLabel, {fromSample:false, historicalRows});
+  });
+
+  // Single source of truth for every derived field (idealMinStay, orphan-gap risk, lead-time
+  // bucket, and final status) — used for sample data, uploaded data, and again after any bulk
+  // or single-night edit, so the dashboard always reflects the current state of the calendar.
+  //
+  // Priority order when a night qualifies for more than one flag: orphan gap (guaranteed to
+  // cost a booking) > last-minute release (time-sensitive) > demand-tier mismatch (over/under).
+  // "did this night actually book" ground truth for a past-dated row — an explicit mapped
+  // booked-status column if present, otherwise inferred from final occupancy.
+  function historicalConvertedFlag(r){
+    if(r.isBookedRaw !== null && r.isBookedRaw !== undefined) return !!r.isBookedRaw;
+    if(!isNaN(r.bookedOcc)) return r.bookedOcc >= BOOKED_THRESHOLD;
+    return null;
+  }
+
+  const MIN_EVIDENCE_N = 4; // minimum sample size before a conversion-rate comparison is trusted
+
+  // builds a (demand tier × min-stay setting) -> {converted, total} lookup from historical
+  // (already-happened) nights, so recommendations can cite actual outcomes instead of a
+  // flat heuristic. Returns [] if there's no historical data to learn from.
+  function computeHistoricalConversion(rows){
+    const buckets = {};
+    (rows||[]).forEach(r=>{
+      if(isNaN(r.demand)) return;
+      const converted = historicalConvertedFlag(r);
+      if(converted === null) return;
+      const tier = demandTierOf(r.demand);
+      const key = tier + "|" + r.minStay;
+      if(!buckets[key]) buckets[key] = {tier, minStay:r.minStay, converted:0, total:0, adrSum:0, adrCount:0};
+      buckets[key].total++;
+      if(converted) buckets[key].converted++;
+      if(!isNaN(r.adr)){ buckets[key].adrSum += r.adr; buckets[key].adrCount++; }
+    });
+    return Object.values(buckets);
+  }
+  function lookupConversion(list, demand, minStay){
+    const tier = demandTierOf(demand);
+    return (list||[]).find(b=> b.tier===tier && b.minStay===minStay) || null;
+  }
+
+  // Raw conversion rate is the wrong metric to compare min-stay settings on: a shorter min
+  // stay will almost always convert more often, simply because it constrains the guest less —
+  // that's not evidence it's the better setting. What matters is the nights actually captured,
+  // so this weights conversion rate by the min-stay length itself (and by ADR when available)
+  // to get an expected-value comparison a revenue manager would actually act on.
+  function expectedValue(stat){
+    if(!stat || !stat.total) return null;
+    const rate = stat.converted / stat.total;
+    const avgAdr = stat.adrCount ? stat.adrSum / stat.adrCount : null;
+    const nightsIndex = rate * stat.minStay;               // expected nights sold per available night
+    const revenueIndex = avgAdr !== null ? nightsIndex * avgAdr : null; // expected $ per available night
+    return { rate, avgAdr, nightsIndex, revenueIndex };
+  }
+
+  // Second pass, run after both status classification and historical-conversion stats exist.
+  // The demand-tier heuristic recommends a min stay based on demand alone; if there's enough
+  // historical evidence at this demand level to actually compare expected value, and that
+  // evidence shows switching to the recommended min stay would NOT improve it, the
+  // recommendation is contradicted by the record — downgrade it from an actionable over/under
+  // call to "review" rather than keep pushing a change the data argues against.
+  function applyEvidenceDowngrade(rows, historicalConversion){
+    if(!historicalConversion || !historicalConversion.length) return;
+    rows.forEach(r=>{
+      r.evidenceConflict = false;
+      if(r.status !== "under" && r.status !== "over") return;
+      const currentStat = lookupConversion(historicalConversion, r.demand, r.minStay);
+      const idealStat = lookupConversion(historicalConversion, r.demand, r.idealMinStay);
+      const curOk = currentStat && currentStat.total >= MIN_EVIDENCE_N;
+      const idealOk = idealStat && idealStat.total >= MIN_EVIDENCE_N;
+      if(!curOk || !idealOk) return; // not enough evidence to overrule the heuristic either way
+      const curVal = expectedValue(currentStat);
+      const idealVal = expectedValue(idealStat);
+      const curScore = curVal.revenueIndex !== null ? curVal.revenueIndex : curVal.nightsIndex;
+      const idealScore = idealVal.revenueIndex !== null ? idealVal.revenueIndex : idealVal.nightsIndex;
+      if(idealScore <= curScore){
+        r.evidenceConflict = true;
+        r.heuristicStatus = r.status;
+        r.status = "review";
+      }
+    });
+  }
+
+  // recomputes status (and the evidence-downgrade pass) after any in-place edit to allRows —
+  // historical conversion stats themselves never change, so only the classification is redone.
+  function recomputeAllRowStatus(){
+    computeOrphanAndStatus(dashState.allRows);
+    applyEvidenceDowngrade(dashState.allRows, dashState.historicalConversion);
+  }
+
+  function computeOrphanAndStatus(rows){
+    const series = {};
+    rows.forEach(r=>{
+      if(!r._id) r._id = nextRowId();
+      r.leadDays = leadDaysFor(r.date);
+      r.leadBucket = leadBucketFor(r.leadDays);
+      // "booked" = an explicit reservation-status column if one was mapped, otherwise inferred
+      // from occupancy crossing BOOKED_THRESHOLD. Once a night is booked, restriction settings
+      // no longer do anything — the guest is already in the calendar — so it's excluded from
+      // every optimization pass below rather than scored as aligned/over/under/etc.
+      r.isBooked = (r.isBookedRaw !== null && r.isBookedRaw !== undefined)
+        ? !!r.isBookedRaw
+        : (!isNaN(r.bookedOcc) ? r.bookedOcc >= BOOKED_THRESHOLD : false);
+      const key = (r.listing||"") + "|" + (r.roomType||"");
+      if(!series[key]) series[key] = [];
+      series[key].push(r);
+    });
+    Object.values(series).forEach(list=>{
+      list.sort((a,b)=>a.date-b.date);
+      list.forEach((r,i)=>{
+        const hasDemand = !isNaN(r.demand);
+        const hasOcc = !isNaN(r.bookedOcc);
+        const ideal = hasDemand ? idealMinStay(r.demand) : r.minStay;
+        r.idealMinStay = ideal;
+
+        if(r.isBooked){
+          r.orphanRisk = false;
+          r.status = "booked";
+          return;
+        }
+
+        const prev = list[i-1], next = list[i+1];
+        const neighborsStrong = prev && next && !isNaN(prev.demand) && !isNaN(next.demand) && prev.demand > 62 && next.demand > 62;
+        const thisIsGap = hasOcc ? r.bookedOcc < 0.4 : (hasDemand ? r.demand < 40 : false);
+        r.orphanRisk = !!(r.minStay >= 2 && neighborsStrong && thisIsGap);
+
+        // last-minute release: inside the short lead window, still largely unbooked, and still
+        // holding a 2+ night restriction. Flagged regardless of the demand-tier comparison,
+        // since at this point in the booking window the risk is an empty night, not a short stay.
+        const stillEmpty = hasOcc ? r.bookedOcc < 0.35 : (hasDemand ? r.demand < 45 : false);
+        const releaseCandidate = r.leadBucket === "short" && r.minStay >= 2 && stillEmpty && !r.orphanRisk;
+
+        if(!hasDemand && !hasOcc){
+          r.status = "unknown";
+        } else if(r.orphanRisk){
+          r.status = "orphan";
+        } else if(releaseCandidate){
+          r.status = "release";
+        } else if(hasDemand && r.minStay > ideal){
+          r.status = "over";
+        } else if(hasDemand && r.minStay < ideal){
+          r.status = "under";
+        } else if(hasDemand){
+          r.status = "aligned";
+        } else {
+          r.status = "unknown";
+        }
+      });
+    });
+  }
+
+  /* ============================================================
+     ANALYSIS + DASHBOARD RENDERING
+  ============================================================ */
+  let minstayChartInstance = null;
+  let alignmentChartInstance = null;
+  let leadstatusChartInstance = null;
+  let dashState = { allRows: [], rows: [], label: "", opts: {}, roomTypeKeys: [], activeRoomType: "__all__", leadBucketKeys: [], activeLeadBucket: "__all__", events: [], originalRows: null, recentChanges: [], activeOppStatus: "__all__", sessionCapturedValue: 0, oppSort: {field:"impact", dir:"desc"}, dismissedIds: new Set() };
+  let selectedOppIds = new Set();
+  let changeIdCounter = 1;
+
+  function statusLabelText(status){
+    if(status==="aligned") return "aligned";
+    if(status==="orphan") return "orphan risk";
+    if(status==="release") return "release now";
+    if(status==="over") return "over-restricted";
+    if(status==="under") return "under-restricted";
+    return status || "unscored";
+  }
+
+  // recomputes each row's _edited flag by comparing against the snapshot taken when this
+  // dataset was first loaded — used instead of manually toggling a boolean so repeated
+  // edits and undos always reflect the true current-vs-original state.
+  function refreshEditedFlags(){
+    const byId = {};
+    (dashState.originalRows||[]).forEach(o=> byId[o._id]=o);
+    dashState.allRows.forEach(r=>{
+      const o = byId[r._id];
+      r._edited = !!(o && (o.minStay!==r.minStay || o.cta!==r.cta || o.ctd!==r.ctd));
+    });
+  }
+
+  // logs one row-level change to the "recently applied" strip (capped at the 5 most recent
+  // across the session) so an RM can see exactly what happened and undo it individually.
+  function logChange(entry){
+    entry.id = "chg" + (changeIdCounter++);
+    dashState.recentChanges = dashState.recentChanges || [];
+    dashState.recentChanges.unshift(entry);
+    dashState.recentChanges = dashState.recentChanges.slice(0,5);
+  }
+
+  function describeChange(dateObj, roomType, before, after){
+    const parts = [];
+    if(before.minStay !== after.minStay) parts.push(`min stay ${before.minStay}\u2192${after.minStay} nt`);
+    if(before.cta !== after.cta) parts.push(`CTA ${after.cta?"closed":"opened"}`);
+    if(before.ctd !== after.ctd) parts.push(`CTD ${after.ctd?"closed":"opened"}`);
+    const changeTxt = parts.length ? parts.join(", ") : "no change";
+    const statusTxt = before.status !== after.status ? ` \u2014 now ${statusLabelText(after.status)}` : "";
+    return `${fmtDate(dateObj)}${roomType?" · "+roomType:""}: ${changeTxt}${statusTxt}`;
+  }
+
+  function undoChange(changeId){
+    const list = dashState.recentChanges || [];
+    const idx = list.findIndex(c=>c.id===changeId);
+    if(idx===-1) return;
+    const c = list[idx];
+    const row = findRowById(c.rowId);
+    if(row){
+      row.minStay = c.before.minStay;
+      row.cta = c.before.cta;
+      row.ctd = c.before.ctd;
+      recomputeAllRowStatus();
+      refreshEditedFlags();
+      computeVisibleRows();
+    }
+    dashState.sessionCapturedValue = (dashState.sessionCapturedValue||0) - (c.impactDelta||0);
+    dashState.recentChanges.splice(idx,1);
+    showToast(`Undid change to ${fmtDate(c.date)}${c.roomType?" · "+c.roomType:""}.`);
+    renderDashboardCore();
+  }
+
+  function renderDashboard(allRows, label, opts){
+    const historicalRows = (opts && opts.historicalRows) || [];
+    const historicalConversion = computeHistoricalConversion(historicalRows);
+    computeOrphanAndStatus(allRows);
+    applyEvidenceDowngrade(allRows, historicalConversion);
+
+    const roomTypeKeys = [];
+    for(const r of allRows){
+      const rt = (r.roomType||"").trim();
+      if(rt && !roomTypeKeys.includes(rt)) roomTypeKeys.push(rt);
+    }
+    const leadBucketKeys = ["long","mid","short","past"].filter(k=> allRows.some(r=>r.leadBucket===k));
+    dashState = {
+      allRows, rows: allRows, label, opts,
+      roomTypeKeys, activeRoomType: "__all__",
+      leadBucketKeys, activeLeadBucket: "__all__",
+      events: (opts && opts.events) || [],
+      originalRows: allRows.map(r=>({...r})),
+      recentChanges: [],
+      historicalRows,
+      historicalConversion,
+      activeOppStatus: "__all__",
+      sessionCapturedValue: 0,
+      oppSort: {field:"impact", dir:"desc"},
+      dismissedIds: new Set()
+    };
+    selectedOppIds = new Set();
+    computeVisibleRows();
+    buildRoomTypeBar();
+    buildLeadBucketBar();
+    renderEventsList();
+    renderDashboardCore();
+  }
+
+  function computeVisibleRows(){
+    let rows = dashState.activeRoomType === "__all__"
+      ? dashState.allRows
+      : dashState.allRows.filter(r => (r.roomType||"").trim() === dashState.activeRoomType);
+    if(dashState.activeLeadBucket !== "__all__"){
+      rows = rows.filter(r => r.leadBucket === dashState.activeLeadBucket);
+    }
+    dashState.rows = rows;
+  }
+
+  function buildRoomTypeBar(){
+    const bar = $("#roomtype-bar");
+    const keys = dashState.roomTypeKeys;
+    if(keys.length <= 1){
+      bar.classList.add("hidden");
+      bar.innerHTML = "";
+      return;
+    }
+    bar.classList.remove("hidden");
+    const allBtn = `<button class="bench-pill ${dashState.activeRoomType==="__all__"?"active":""}" data-key="__all__">All room types</button>`;
+    const rest = keys.map(k=>`<button class="bench-pill ${k===dashState.activeRoomType?"active":""}" data-key="${escapeAttr(k)}">${escapeHtml(k)}</button>`).join("");
+    bar.innerHTML = '<span class="bench-label">Room type / rate plan</span>' + allBtn + rest;
+    $$(".bench-pill", bar).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        dashState.activeRoomType = btn.dataset.key;
+        $$(".bench-pill", bar).forEach(b=> b.classList.toggle("active", b===btn));
+        computeVisibleRows();
+        renderDashboardCore();
+      });
+    });
+  }
+
+  function buildLeadBucketBar(){
+    const bar = $("#leadbucket-bar");
+    const keys = dashState.leadBucketKeys;
+    if(keys.length <= 1){
+      bar.classList.add("hidden");
+      bar.innerHTML = "";
+      return;
+    }
+    bar.classList.remove("hidden");
+    const allBtn = `<button class="bench-pill ${dashState.activeLeadBucket==="__all__"?"active":""}" data-key="__all__">All booking windows</button>`;
+    const rest = keys.map(k=>`<button class="bench-pill ${k===dashState.activeLeadBucket?"active":""}" data-key="${escapeAttr(k)}">${escapeHtml(LEAD_BUCKET_LABEL[k]||k)}</button>`).join("");
+    bar.innerHTML = '<span class="bench-label">Booking window</span>' + allBtn + rest;
+    $$(".bench-pill", bar).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        dashState.activeLeadBucket = btn.dataset.key;
+        $$(".bench-pill", bar).forEach(b=> b.classList.toggle("active", b===btn));
+        computeVisibleRows();
+        renderDashboardCore();
+      });
+    });
+  }
+
+  // directional dollar estimate for how much a status is costing/leaving on the table —
+  // not a guarantee, just a way to prioritize which nights to act on first.
+  function nightImpact(r){
+    const adr = !isNaN(r.adr) ? r.adr : 180;
+    if(r.status === "orphan") return adr * 0.85;         // a gap night that will very likely go unsold
+    if(r.status === "release"){
+      // weighted by how empty the night still is this close to check-in
+      const emptiness = !isNaN(r.bookedOcc) ? (1 - r.bookedOcc) : 0.7;
+      return adr * 0.55 * emptiness;
+    }
+    if(r.status === "under") return adr * 0.14;          // upside from extending avg stay / firmer pricing power
+    if(r.status === "over") return adr * 0.30;            // bookings likely turned away by an unnecessary restriction
+    return 0;
+  }
+
+  // mutates a row in place to match its own recommendation. Caller is responsible for
+  // recomputing derived state (computeOrphanAndStatus) and _edited flags afterward.
+  function applyRecommendation(r){
+    if(r.status === "orphan" || r.status === "release"){
+      r.minStay = Math.max(1, r.status==="orphan" ? r.minStay-1 : (r.idealMinStay||1));
+      r.cta = false; r.ctd = false;
+    } else if(r.status === "over" || r.status === "under"){
+      r.minStay = r.idealMinStay;
+    }
+  }
+
+  function applyBulkChange(rows, {minStay, cta, ctd}){
+    rows.forEach(r=>{
+      if(minStay !== null && !isNaN(minStay)) r.minStay = minStay;
+      if(cta === "open") r.cta = false; else if(cta === "close") r.cta = true;
+      if(ctd === "open") r.ctd = false; else if(ctd === "close") r.ctd = true;
+    });
+  }
+
+  function resetEdits(){
+    if(!dashState.originalRows){ return; }
+    const byId = {};
+    dashState.originalRows.forEach(o=> byId[o._id] = o);
+    let count = 0;
+    dashState.allRows.forEach(r=>{
+      const o = byId[r._id];
+      if(o && r._edited){
+        r.minStay = o.minStay; r.cta = o.cta; r.ctd = o.ctd;
+        count++;
+      }
+    });
+    recomputeAllRowStatus();
+    refreshEditedFlags();
+    computeVisibleRows();
+    selectedOppIds = new Set();
+    dashState.recentChanges = [];
+    dashState.sessionCapturedValue = 0;
+    showToast(count ? `Reset ${count} edited night${count===1?"":"s"} to their original settings.` : "No edits to reset.");
+    renderDashboardCore();
+  }
+  $("#reset-edits-btn").addEventListener("click", resetEdits);
+
+  function renderDashboardCore(){
+    const rows = dashState.rows, label = dashState.label, opts = dashState.opts;
+    goToStage("dash");
+    $("#dash-title").textContent = label || "Analysis";
+
+    const hasDemand = rows.some(r=>!isNaN(r.demand));
+    const hasAdr = rows.some(r=>!isNaN(r.adr));
+    const hasMarket = rows.some(r=>!isNaN(r.marketMinStay));
+    const hasListings = new Set(rows.map(r=>r.listing).filter(Boolean)).size > 1;
+    const bookedRows = rows.filter(r=>r.status==="booked");
+    const reviewRows = rows.filter(r=>r.status==="review");
+
+    $("#dash-sub").textContent = `${rows.length} nights` + (opts && opts.fromSample ? " · sample dataset" : "") +
+      (hasDemand ? " · scored against demand / pace" : " · no demand or occupancy column selected — showing restriction settings only") +
+      (bookedRows.length ? ` · ${bookedRows.length} already booked` : "") +
+      (reviewRows.length ? ` · ${reviewRows.length} evidence conflicts` : "") +
+      (bookedRows.length || reviewRows.length ? " (excluded from recommendations)" : "");
+
+    const avgMinStay = average(rows.map(r=>r.minStay));
+    const orphanRows = rows.filter(r=>r.status==="orphan");
+    const releaseRows = rows.filter(r=>r.status==="release");
+    const overRows = rows.filter(r=>r.status==="over");
+    const underRows = rows.filter(r=>r.status==="under");
+    const alignedRows = rows.filter(r=>r.status==="aligned");
+    // "scored" excludes both unscoreable nights (no demand/occupancy data) and already-booked
+    // nights (nothing left to optimize) — misalignment % should reflect only nights where a
+    // restriction change is actually possible.
+    const scoredRows = rows.filter(r=>r.status!=="unknown" && r.status!=="booked");
+    const misalignedPct = scoredRows.length ? ((overRows.length+underRows.length+orphanRows.length+releaseRows.length)/scoredRows.length*100) : null;
+    const ctaCtdCount = rows.filter(r=>r.cta||r.ctd).length;
+    const flaggedStatuses = new Set(["orphan","release","under","over"]);
+    const estImpact = rows.reduce((sum,r)=> sum + (flaggedStatuses.has(r.status) ? nightImpact(r) : 0), 0);
+
+    /* ---- KPI cards ---- */
+    // trimmed to what an analyst actually scans first: baseline, headline $ number, overall
+    // health, and the flagship orphan-gap count always visible; anything situational (release
+    // urgency, comp-set) only appears when it's actually true, so a "0" card never wastes a slot.
+    const kpis = [];
+    kpis.push({ label:"Average min stay", value: fmtNights(avgMinStay), delta:null });
+    if(hasDemand){
+      kpis.push({
+        label:"Est. restriction opportunity",
+        value: fmtMoney(estImpact),
+        delta: { cls: estImpact>0?"up":"flat", text: hasAdr ? "directional, unbooked nights only" : "directional, assumes $180 ADR" }
+      });
+      kpis.push({
+        label:"Restriction misalignment",
+        value: fmtPct(misalignedPct==null?0:misalignedPct,0),
+        delta: { cls: (misalignedPct||0)>=25 ? "up":"down", text: `of ${scoredRows.length} optimizable nights` }
+      });
+      kpis.push({
+        label:"Orphan-risk nights",
+        value: String(orphanRows.length),
+        delta: { cls: orphanRows.length>0 ? "up":"down", text: `${fmtPct(rows.length? orphanRows.length/rows.length*100:0,0)} of nights` }
+      });
+      if(releaseRows.length){
+        kpis.push({
+          label:"Last-minute release",
+          value: String(releaseRows.length),
+          delta: { cls: "up", text: "short-lead, still empty — act today" }
+        });
+      }
+      if(hasMarket){
+        const marketRows = rows.filter(r=>!isNaN(r.marketMinStay));
+        const avgMarket = average(marketRows.map(r=>r.marketMinStay));
+        const avgOwn = average(marketRows.map(r=>r.minStay));
+        const diff = avgOwn - avgMarket;
+        kpis.push({
+          label:"Min stay vs. comp-set",
+          value: `${diff>=0?"+":""}${diff.toFixed(1)} nt`,
+          delta: { cls: Math.abs(diff)<0.15?"down":"up", text: `you: ${avgOwn.toFixed(1)} nt · market: ${avgMarket.toFixed(1)} nt` }
+        });
+      }
+    } else {
+      kpis.push({ label:"Orphan-risk nights", value: String(orphanRows.length), delta:null });
+      kpis.push({ label:"Nights with CTA or CTD", value: String(ctaCtdCount), delta:null });
+    }
+
+    $("#kpi-grid").innerHTML = kpis.map(k=>`
+      <div class="kpi">
+        <div class="label">${k.label}</div>
+        <div class="value">${k.value}</div>
+        ${k.delta ? `<span class="delta ${k.delta.cls}">${k.delta.text}</span>` : ""}
+      </div>`).join("");
+
+    dashState.hasDemand = hasDemand;
+    dashState.hasAdr = hasAdr;
+    renderCharts(false);
+
+    const recs = buildRecommendations({rows, orphanRows, releaseRows, overRows, underRows, alignedRows, hasDemand, avgMinStay});
+    $("#rec-grid").innerHTML = recs.map(r=>`
+      <div class="rec-card ${r.cls}">
+        <span class="tag">${r.tag}</span>
+        <p>${r.text}</p>
+      </div>`).join("");
+
+    renderEventImpactTable(rows, hasDemand);
+    renderEvidenceTable();
+    renderOpportunityTable(rows, hasDemand, hasAdr);
+
+    if(hasListings){
+      $("#listing-box").classList.remove("hidden");
+      renderListingTable(rows, hasDemand);
+    } else {
+      $("#listing-box").classList.add("hidden");
+    }
+
+    if(dashState.roomTypeKeys.length > 1 && dashState.activeRoomType === "__all__"){
+      $("#roomtype-box").classList.remove("hidden");
+      renderRoomTypeTable(rows, hasDemand);
+    } else {
+      $("#roomtype-box").classList.add("hidden");
+    }
+  }
+
+  function chartOptions(isPct, printMode){
+    const textColor = printMode ? "#222222" : "#F7EEF3";
+    const mutedColor = printMode ? "#555555" : "#A88C9B";
+    const gridColor = printMode ? "rgba(0,0,0,0.12)" : "rgba(255,235,245,0.06)";
+    const tooltipBg = printMode ? "#ffffff" : "#1B1017";
+    const tooltipBorder = printMode ? "#cccccc" : "rgba(255,235,245,0.10)";
+    return {
+      responsive:true,
+      maintainAspectRatio:false,
+      interaction:{ mode:"index", intersect:false },
+      plugins:{
+        legend:{ labels:{ color:textColor, font:{family:"Inter", size:12}, boxWidth:12 } },
+        tooltip:{ backgroundColor:tooltipBg, titleColor:textColor, bodyColor:textColor, borderColor:tooltipBorder, borderWidth:1 }
+      },
+      scales:{
+        x:{ ticks:{ color:mutedColor, maxRotation:0, autoSkip:true, font:{family:"IBM Plex Mono", size:10} }, grid:{ color:gridColor } },
+        y:{ ticks:{ color:mutedColor, font:{family:"IBM Plex Mono", size:10} }, grid:{ color:gridColor } }
+      }
+    };
+  }
+
+  function renderCharts(printMode){
+    const rows = dashState.rows;
+    const hasDemand = dashState.hasDemand;
+
+    try {
+      const ctx = $("#minstay-chart").getContext("2d");
+      if(minstayChartInstance) minstayChartInstance.destroy();
+      const labels = rows.map(r=> fmtDate(r.date));
+      // colored point markers on flagged nights — coral = orphan, amber = release now,
+      // pink = over-restricted, hot-pink ring = under-restricted — so problem nights are visible
+      // directly on the trend line instead of only in the table below.
+      const flagColors = printMode
+        ? {orphan:"#c81c5f", release:"#d98fb0", over:"#e8a48f", under:"#ad1457"}
+        : {orphan:"#FF6A4D", release:"#FFC15E", over:"#FF8FBE", under:"#FF3D8A"};
+      const flagLabels = {orphan:"Orphan risk", release:"Release now", over:"Over-restricted", under:"Under-restricted"};
+      const pointColor = rows.map(r=> flagColors[r.status] || "transparent");
+      const pointRadii = rows.map(r=> flagColors[r.status] ? 5 : 0);
+      const datasets = [{
+        label:"Min stay (nights)",
+        data: rows.map(r=>r.minStay),
+        borderColor: "#FF3D8A",
+        backgroundColor: printMode ? "rgba(255,61,138,0.10)" : "rgba(255,61,138,0.15)",
+        stepped:true, borderWidth:2, fill:true, yAxisID:"y",
+        pointRadius: pointRadii,
+        pointHoverRadius: rows.map(r=> flagColors[r.status] ? 8 : 3),
+        pointBackgroundColor: pointColor,
+        pointBorderColor: printMode ? "#ffffff" : "#0A0508",
+        pointBorderWidth: rows.map(r=> flagColors[r.status] ? 1.5 : 0)
+      }];
+      if(hasDemand){
+        datasets.push({
+          label:"Demand index",
+          data: rows.map(r=> isNaN(r.demand)? null : r.demand),
+          borderColor: printMode ? "#a35577" : "#FF8FBE",
+          backgroundColor: "transparent",
+          borderDash:[4,4],
+          tension:0.3, pointRadius:0, borderWidth:2, fill:false, yAxisID:"y1"
+        });
+      }
+      const hasMarket = rows.some(r=>!isNaN(r.marketMinStay));
+      if(hasMarket){
+        datasets.push({
+          label:"Comp-set avg min stay",
+          data: rows.map(r=> isNaN(r.marketMinStay)? null : r.marketMinStay),
+          borderColor: printMode ? "#8a8a8a" : "#FFC15E",
+          backgroundColor: "transparent",
+          borderDash:[2,3],
+          stepped:true, pointRadius:0, borderWidth:1.5, fill:false, yAxisID:"y"
+        });
+      }
+      const opts = chartOptions(false, printMode);
+      opts.scales.y = { position:"left", min:0, suggestedMax:5, ticks:{...opts.scales.y.ticks, stepSize:1, callback:(v)=>v+" nt"}, grid:opts.scales.y.grid };
+      if(hasDemand){
+        opts.scales.y1 = { position:"right", min:0, max:100, ticks:{...opts.scales.y.ticks, callback:(v)=>v}, grid:{display:false} };
+      }
+      // name the flag in the tooltip when hovering a marked point, so the color meaning
+      // doesn't have to be memorized from the caption alone
+      opts.plugins.tooltip.callbacks = {
+        afterLabel: (ctx)=>{
+          if(ctx.datasetIndex !== 0) return "";
+          const r = rows[ctx.dataIndex];
+          return flagLabels[r.status] ? "⚑ " + flagLabels[r.status] : "";
+        }
+      };
+      minstayChartInstance = new Chart(ctx, { type:"line", data:{labels, datasets}, options: opts });
+    } catch(err){
+      console.error("min-stay chart failed", err);
+      if(!dashState._chartWarningShown){ showToast("Charts couldn't load — the rest of the analysis is unaffected."); dashState._chartWarningShown = true; }
+    }
+
+    try {
+      const ctx2 = $("#alignment-chart").getContext("2d");
+      if(alignmentChartInstance) alignmentChartInstance.destroy();
+      const counts = {
+        aligned: rows.filter(r=>r.status==="aligned").length,
+        under: rows.filter(r=>r.status==="under").length,
+        over: rows.filter(r=>r.status==="over").length,
+        release: rows.filter(r=>r.status==="release").length,
+        orphan: rows.filter(r=>r.status==="orphan").length,
+        review: rows.filter(r=>r.status==="review").length,
+        booked: rows.filter(r=>r.status==="booked").length
+      };
+      const opts2 = chartOptions(false, printMode);
+      opts2.plugins.legend.display = false;
+      opts2.scales.x.grid.display = false;
+      alignmentChartInstance = new Chart(ctx2, {
+        type:"bar",
+        data:{
+          labels:["Aligned","Under-restricted","Over-restricted","Release now","Orphan-risk","Evidence conflict","Booked"],
+          datasets:[{
+            data:[counts.aligned, counts.under, counts.over, counts.release, counts.orphan, counts.review, counts.booked],
+            backgroundColor: printMode
+              ? ["#8fd6ac","#ad1457","#e8a48f","#d98fb0","#c81c5f","#bbbbbb","#999999"]
+              : ["#43E0A8","#FF3D8A","#FF8FBE","#FFC15E","#FF6A4D","#8B7A87","#6B5B68"],
+            borderRadius:6
+          }]
+        },
+        options: opts2
+      });
+    } catch(err){
+      console.error("alignment chart failed", err);
+    }
+
+    const panel = $("#leadstatus-panel");
+    if(!hasDemand || dashState.leadBucketKeys.length <= 1){
+      panel.classList.add("hidden");
+    } else {
+      panel.classList.remove("hidden");
+      try {
+        const ctx3 = $("#leadstatus-chart").getContext("2d");
+        if(leadstatusChartInstance) leadstatusChartInstance.destroy();
+        const bucketOrder = ["long","mid","short","past"].filter(k=> rows.some(r=>r.leadBucket===k));
+        const bucketLabels = bucketOrder.map(k=> LEAD_BUCKET_SHORT_LABEL[k]||k);
+        const statuses = ["aligned","under","over","release","orphan","review","booked"];
+        const statusLabels = {aligned:"Aligned", under:"Under-restricted", over:"Over-restricted", release:"Release now", orphan:"Orphan risk", review:"Evidence conflict", booked:"Booked"};
+        const statusColors = printMode
+          ? {aligned:"#8fd6ac", under:"#ad1457", over:"#e8a48f", release:"#d98fb0", orphan:"#c81c5f", review:"#bbbbbb", booked:"#999999"}
+          : {aligned:"#43E0A8", under:"#FF3D8A", over:"#FF8FBE", release:"#FFC15E", orphan:"#FF6A4D", review:"#8B7A87", booked:"#6B5B68"};
+        const datasets = statuses.map(st=>({
+          label: statusLabels[st],
+          data: bucketOrder.map(b=> rows.filter(r=>r.leadBucket===b && r.status===st).length),
+          backgroundColor: statusColors[st],
+          stack: "s"
+        }));
+        const opts3 = chartOptions(false, printMode);
+        opts3.scales.x.stacked = true;
+        opts3.scales.y.stacked = true;
+        opts3.scales.x.grid.display = false;
+        leadstatusChartInstance = new Chart(ctx3, { type:"bar", data:{labels:bucketLabels, datasets}, options: opts3 });
+      } catch(err){
+        console.error("lead-status chart failed", err);
+      }
+    }
+  }
+
+  function statusPill(status){
+    if(status==="orphan") return '<span class="pill orphan">Orphan risk</span>';
+    if(status==="release") return '<span class="pill release">Release now</span>';
+    if(status==="over") return '<span class="pill lower">Over-restricted</span>';
+    if(status==="under") return '<span class="pill raise">Under-restricted</span>';
+    if(status==="aligned") return '<span class="pill neutral">Aligned</span>';
+    if(status==="booked") return '<span class="pill neutral">Booked</span>';
+    if(status==="review") return '<span class="pill neutral" style="border:1px solid var(--line);">Evidence conflict</span>';
+    return '<span class="pill neutral">—</span>';
+  }
+
+  function actionFor(r){
+    if(r.status==="orphan") return `Relax to ${Math.max(1,r.minStay-1)} nt or open CTA/CTD to fill the gap`;
+    if(r.status==="release") return `Release to ${r.idealMinStay||1} nt or open CTA/CTD — ${r.leadDays} day${r.leadDays===1?"":"s"} out`;
+    if(r.status==="over") return `Lower min stay to ${r.idealMinStay} nt`;
+    if(r.status==="under") return `Raise min stay to ${r.idealMinStay} nt`;
+    if(r.status==="booked") return "No action — already booked";
+    if(r.status==="review") return `Hold at ${r.minStay} nt — evidence doesn't support ${r.idealMinStay} nt`;
+    return "No change needed";
+  }
+
+  // plain-language reasoning for why a given night's restriction is flagged, shown in the
+  // opportunity table's expandable "why" row — ties the recommendation to the specific numbers.
+  // shows the actual rule (thresholds) that produced idealMinStay, and exactly where this
+  // night's demand value sits — turns the recommendation from an assertion into something
+  // the reader can verify themselves against the numbers.
+  function thresholdProofText(r){
+    return ` (Rule applied: demand \u2265 ${DEMAND_TIER_HIGH} \u2192 3 nt, ${DEMAND_TIER_MID}\u2013${DEMAND_TIER_HIGH-1} \u2192 2 nt, below ${DEMAND_TIER_MID} \u2192 1 nt. This night's demand of <b>${Math.round(r.demand)}</b> falls in the <b>${demandTierOf(r.demand)}</b> tier${Math.round(r.demand)===DEMAND_TIER_HIGH||Math.round(r.demand)===DEMAND_TIER_MID?" \u2014 right at the boundary, so treat this as a borderline call, not a strong signal":""}.)`;
+  }
+
+  // cites actual historical expected value (nights/revenue captured, not raw conversion %) for
+  // the current vs. recommended min stay at this demand level, when there's enough history to
+  // trust the comparison — otherwise says so explicitly rather than implying evidence that
+  // doesn't exist. Raw conversion rate is shown only as supporting context, never as the verdict:
+  // a shorter min stay converts more often almost by definition, so comparing rates alone would
+  // always favor the shortest option regardless of whether it's actually the better setting.
+  function conversionEvidenceText(r){
+    const list = dashState.historicalConversion;
+    if(!list || !list.length) return " No historical booking data is loaded for this portfolio, so this recommendation is the demand-tier heuristic only — not backed by past outcome evidence.";
+    const currentStat = lookupConversion(list, r.demand, r.minStay);
+    const idealStat = lookupConversion(list, r.demand, r.idealMinStay);
+    const curOk = currentStat && currentStat.total >= MIN_EVIDENCE_N;
+    const idealOk = idealStat && idealStat.total >= MIN_EVIDENCE_N;
+    if(curOk && idealOk){
+      const curVal = expectedValue(currentStat), idealVal = expectedValue(idealStat);
+      const hasRevenue = curVal.revenueIndex !== null && idealVal.revenueIndex !== null;
+      const curScore = hasRevenue ? curVal.revenueIndex : curVal.nightsIndex;
+      const idealScore = hasRevenue ? idealVal.revenueIndex : idealVal.nightsIndex;
+      const unit = hasRevenue ? "expected revenue per available night" : "expected nights sold per available night";
+      const fmt = (v)=> hasRevenue ? fmtMoney(v) : v.toFixed(2)+" nt";
+      const verdict = idealScore > curScore
+        ? ` supporting the change`
+        : ` which cuts against this recommendation \u2014 worth a second look before acting`;
+      return ` Checking actual outcomes (weighted for stay length, since a shorter minimum converts more often almost by definition): at the <b>${demandTierOf(r.demand)}</b> demand tier, ${unit} was <b>${fmt(curScore)}</b> at a <b>${r.minStay}-night</b> minimum (n=${currentStat.total}, raw conversion ${Math.round(curVal.rate*100)}%), versus <b>${fmt(idealScore)}</b> at <b>${r.idealMinStay} nights</b> (n=${idealStat.total}, raw conversion ${Math.round(idealVal.rate*100)}%)${verdict}.`;
+    }
+    const missing = [];
+    if(!curOk) missing.push(`${r.minStay}-night (n=${currentStat?currentStat.total:0})`);
+    if(!idealOk) missing.push(`${r.idealMinStay}-night (n=${idealStat?idealStat.total:0})`);
+    return ` Historical sample at this demand level is too thin to compare outcomes for ${missing.join(" and ")} \u2014 fewer than ${MIN_EVIDENCE_N} nights on record. Treat this as a heuristic, not proof, until more history accumulates.`;
+  }
+
+  // corroborating (or contradicting) comp-set signal, when a market min-stay benchmark is mapped.
+  function compSetText(r){
+    if(isNaN(r.marketMinStay)) return "";
+    if(r.marketMinStay > r.minStay) return ` Comp-set check: nearby comparable listings are averaging a <b>${r.marketMinStay}-night</b> minimum on similar-demand dates \u2014 your <b>${r.minStay}-night</b> setting is behind the market, which supports raising it.`;
+    if(r.marketMinStay < r.minStay) return ` Comp-set check: nearby comparable listings average only <b>${r.marketMinStay} night${r.marketMinStay===1?"":"s"}</b> on similar-demand dates \u2014 worth noting your <b>${r.minStay}-night</b> setting is already stricter than the market.`;
+    return ` Comp-set check: this matches what nearby comparable listings are averaging (<b>${r.marketMinStay} nights</b>) on similar-demand dates.`;
+  }
+
+  function reasonFor(r){
+    const demandTxt = isNaN(r.demand) ? "an unknown demand level" : `a demand index of <b>${Math.round(r.demand)}</b>`;
+    const occTxt = !isNaN(r.bookedOcc) ? ` and booked occupancy of <b>${fmtPct(r.bookedOcc*100,0)}</b>` : "";
+    const cx = (r.cta||r.ctd) ? ` It's also currently ${r.cta&&r.ctd?"closed to both arrival and departure":r.cta?"closed to arrival":"closed to departure"}, which narrows the booking window even further.` : "";
+
+    if(r.status === "booked"){
+      return `This night already has a reservation on it${occTxt}, so it's excluded from every optimization pass. Min stay, CTA, and CTD only affect nights that are still open to be booked — changing any of them now wouldn't reach the guest who's already confirmed, and could only cause confusion if the reservation ever needs to change.`;
+    }
+    if(r.status === "review"){
+      const currentStat = lookupConversion(dashState.historicalConversion, r.demand, r.minStay);
+      const idealStat = lookupConversion(dashState.historicalConversion, r.demand, r.idealMinStay);
+      const curVal = expectedValue(currentStat), idealVal = expectedValue(idealStat);
+      const hasRevenue = curVal.revenueIndex !== null && idealVal.revenueIndex !== null;
+      const curScore = hasRevenue ? curVal.revenueIndex : curVal.nightsIndex;
+      const idealScore = hasRevenue ? idealVal.revenueIndex : idealVal.nightsIndex;
+      const unit = hasRevenue ? "expected revenue per available night" : "expected nights sold per available night";
+      const fmt = (v)=> hasRevenue ? fmtMoney(v) : v.toFixed(2)+" nt";
+      return `The demand-tier heuristic alone would have called this <b>${r.heuristicStatus==="under"?"under":"over"}-restricted</b> and suggested moving from <b>${r.minStay}</b> to <b>${r.idealMinStay} nights</b> (${demandTxt}). But weighing actual historical outcomes by stay length — not just raw booking odds, since a shorter minimum converts more often almost by definition — tells a different story: ${unit} was <b>${fmt(curScore)}</b> at <b>${r.minStay} nights</b> (n=${currentStat.total}, raw conversion ${Math.round(curVal.rate*100)}%), versus only <b>${fmt(idealScore)}</b> at <b>${r.idealMinStay} nights</b> (n=${idealStat.total}, raw conversion ${Math.round(idealVal.rate*100)}%). Because there's enough history to trust that comparison, the recommendation is downgraded — <b>holding at ${r.minStay} nights</b> is what the record actually supports here, not the demand-tier guess.${compSetText(r)}`;
+    }
+    if(r.status === "orphan"){
+      return `This night sits between two strong-demand nights but has a min stay of <b>${r.minStay} nights</b>${occTxt}, which is longer than the gap between those bookings — so no guest can actually book it. It's a classic <b>orphan gap</b>: real demand on both sides, an unsellable night in the middle.${cx} Shortening the min stay (or opening CTA/CTD) for this specific date lets a shorter booking bridge the gap instead of leaving it empty.`;
+    }
+    if(r.status === "release"){
+      return `This night is only <b>${r.leadDays} day${r.leadDays===1?"":"s"} out</b> — inside the short-lead window — and is still ${!isNaN(r.bookedOcc)?`only <b>${fmtPct(r.bookedOcc*100,0)}</b> booked`:"largely unbooked"}, with a <b>${r.minStay}-night</b> minimum still in force. At this point in the booking window, the risk of the night selling for a longer stay is low, so most revenue managers relax the restriction (or open CTA/CTD) rather than hold out and risk it going empty.${cx}`;
+    }
+    if(r.status === "under"){
+      return `Demand here is strong — ${demandTxt}${occTxt} — well above what a <b>${r.minStay}-night</b> minimum implies. A night this in-demand can usually support a longer minimum stay (recommended: <b>${r.idealMinStay} nights</b>) without losing bookings, which reduces turnover costs and often lifts effective ADR since guests are committing to more nights at once.${thresholdProofText(r)}${conversionEvidenceText(r)}${compSetText(r)}`;
+    }
+    if(r.status === "over"){
+      return `This night is set to a <b>${r.minStay}-night</b> minimum, but ${demandTxt}${occTxt} suggests the market only supports about <b>${r.idealMinStay} night${r.idealMinStay===1?"":"s"}</b> here. The extra restriction is likely screening out shorter bookings that would otherwise fill the night.${cx} Loosening it to ${r.idealMinStay} nights should open it back up to demand without meaningfully hurting stay length elsewhere.${thresholdProofText(r)}${conversionEvidenceText(r)}${compSetText(r)}`;
+    }
+    return `This night's min stay (<b>${r.minStay} nights</b>) is in line with ${demandTxt}${occTxt} — no change recommended.`;
+  }
+
+  function buildRecommendations({rows, orphanRows, releaseRows, overRows, underRows, alignedRows, hasDemand, avgMinStay}){
+    const recs = [];
+    if(!hasDemand){
+      recs.push({cls:"win", tag:"Restriction snapshot", text:`Loaded ${rows.length} nights averaging a ${avgMinStay.toFixed(1)}-night minimum stay. Add a demand, pace, or occupancy column to unlock alignment scoring and specific recommendations.`});
+      recs.push({cls:"opp", tag:"Next step", text:"Map a 'Booked occupancy' or 'Demand / pace score' column on the previous screen — even an approximate one — to see which nights are over- or under-restricted."});
+      recs.push({cls:"risk", tag:"Watch for", text:"Orphan-gap and last-minute-release detection also need demand or occupancy data to compare neighboring nights, so both are off until one of those columns is mapped."});
+      return recs;
+    }
+    if(releaseRows.length){
+      const s = releaseRows.slice().sort((a,b)=> a.leadDays-b.leadDays)[0];
+      recs.push({cls:"risk", tag:"Release now", text:`${releaseRows.length} night${releaseRows.length===1?"":"s"} are inside the short-lead window and still mostly empty — e.g. ${fmtDate(s.date)} is only ${s.leadDays} day${s.leadDays===1?"":"s"} out with a ${s.minStay}-night minimum still active. These are the most time-sensitive: relax the restriction or open CTA/CTD before check-in so the night doesn't go empty.`});
+    }
+    if(orphanRows.length){
+      const nights = orphanRows.length;
+      recs.push({cls:"risk", tag:"Orphan gaps", text:`${nights} night${nights===1?"":"s"} sit between strong-demand neighbors but can't be booked because the current min stay is too long for the gap. Consider a temporary 1-night override or opening CTA/CTD around these dates.`});
+    }
+    if(underRows.length && recs.length < 3){
+      const sample = underRows.slice().sort((a,b)=> b.demand-a.demand)[0];
+      recs.push({cls:"opp", tag:"Raise the floor", text:`${underRows.length} night${underRows.length===1?"":"s"} show strong demand but a min stay of only ${sample.minStay} — including ${fmtDate(sample.date)} at a demand index of ${Math.round(sample.demand)}. Raising min stay here captures longer, higher-value bookings instead of one-night turnover.`});
+    }
+    if(overRows.length && recs.length < 3){
+      const sample = overRows.slice().sort((a,b)=> a.demand-b.demand)[0];
+      recs.push({cls:"opp", tag:"Loosen the low nights", text:`${overRows.length} night${overRows.length===1?"":"s"} carry a longer min stay than the demand supports — e.g. ${fmtDate(sample.date)} requires ${sample.minStay} nights at a demand index of only ${Math.round(sample.demand)}. Lowering these thresholds opens the door to shorter, otherwise-lost bookings.`});
+    }
+    if(!recs.length){
+      recs.push({cls:"win", tag:"Well aligned", text:`Every scored night is aligned with demand — no orphan gaps, no last-minute release candidates, and no over- or under-restricted nights right now.`});
+    }
+    while(recs.length < 3){
+      recs.push({cls:"win", tag:"Working well", text:`${alignedRows.length} of ${rows.length} nights are already aligned with demand and don't need a restriction change.`});
+    }
+    return recs.slice(0,3);
+  }
+
+  function renderEvidenceTable(){
+    const box = $("#evidence-box");
+    const list = dashState.historicalConversion;
+    if(!list || !list.length){
+      box.classList.add("hidden");
+      return;
+    }
+    box.classList.remove("hidden");
+    const tierOrder = [demandTierOf(90), demandTierOf(50), demandTierOf(10)]; // High, Mid, Low labels
+    const sorted = list.slice().sort((a,b)=>{
+      const ta = tierOrder.indexOf(a.tier), tb = tierOrder.indexOf(b.tier);
+      if(ta !== tb) return ta - tb;
+      return a.minStay - b.minStay;
+    });
+    const body = sorted.map(b=>{
+      const rate = b.total ? Math.round(b.converted/b.total*100) : 0;
+      const thin = b.total < MIN_EVIDENCE_N;
+      const val = expectedValue(b);
+      const hasRevenue = val.revenueIndex !== null;
+      const scoreTxt = hasRevenue ? fmtMoney(val.revenueIndex) : val.nightsIndex.toFixed(2)+" nt";
+      return `<tr>
+        <td>${escapeHtml(b.tier)}</td>
+        <td class="num">${b.minStay} nt</td>
+        <td class="num" style="${thin?"color:var(--muted);":""}">${rate}%${thin?" *":""}</td>
+        <td class="num">${b.converted} / ${b.total}</td>
+        <td class="num" style="${thin?"color:var(--muted);":"color:var(--gold); font-weight:600;"}">${scoreTxt}${thin?" *":""}</td>
+      </tr>`;
+    }).join("");
+    $("#evidence-table").innerHTML =
+      `<thead><tr><th>Demand tier</th><th class="num">Min stay in effect</th><th class="num">Raw conversion</th><th class="num">Booked / Total nights</th><th class="num">${dashState.rows.some(r=>!isNaN(r.adr))?"Expected $ / available night":"Expected nights sold / available night"}</th></tr></thead><tbody>${body}</tbody>
+       <tfoot><tr><td colspan="5" style="color:var(--muted); font-size:11.5px; padding-top:8px; border-bottom:none;">Raw conversion rate favors shorter min stays almost by definition — the last column weights it by stay length (and ADR, when known) for a fair comparison. * fewer than ${MIN_EVIDENCE_N} historical nights at this demand tier / min-stay combination — not enough sample to trust either number yet.</td></tr></tfoot>`;
+  }
+
+  function renderEventImpactTable(rows, hasDemand){
+    const box = $("#event-impact-box");
+    const events = dashState.events;
+    if(!events.length){ box.classList.add("hidden"); return; }
+    box.classList.remove("hidden");
+
+    const overallOrphanPct = rows.length ? rows.filter(r=>r.status==="orphan").length/rows.length*100 : 0;
+    const overallUnderPct = rows.length ? rows.filter(r=>r.status==="under").length/rows.length*100 : 0;
+
+    const body = events.map(ev=>{
+      const evRows = rows.filter(r=> isWithinEvent(r.date, ev));
+      if(!evRows.length){
+        return `<tr><td>${escapeHtml(ev.name)}</td><td>${fmtDate(ev.start)}${ev.end.getTime()!==ev.start.getTime()?"–"+fmtDate(ev.end):""}</td><td colspan="4" style="color:var(--muted);">No matching nights in this dataset</td></tr>`;
+      }
+      const avgMin = average(evRows.map(r=>r.minStay));
+      const underCount = evRows.filter(r=>r.status==="under").length;
+      const orphanCount = evRows.filter(r=>r.status==="orphan").length;
+      const underPct = evRows.length ? underCount/evRows.length*100 : 0;
+      const verdict = underCount > 0
+        ? `<span class="pill raise">Under-protected</span>`
+        : (orphanCount>0 ? `<span class="pill orphan">Orphan risk</span>` : `<span class="pill neutral">Covered</span>`);
+      return `<tr>
+        <td>${escapeHtml(ev.name)}</td>
+        <td>${fmtDate(ev.start)}${ev.end.getTime()!==ev.start.getTime()?"–"+fmtDate(ev.end):""}</td>
+        <td class="num">${fmtNights(avgMin)}</td>
+        <td class="num">${underCount}</td>
+        <td class="num">${orphanCount}</td>
+        <td>${verdict}</td>
+      </tr>`;
+    }).join("");
+
+    $("#event-impact-table").innerHTML =
+      `<thead><tr><th>Event</th><th>Dates</th><th class="num">Avg min stay</th><th class="num">Under-restricted nights</th><th class="num">Orphan-risk nights</th><th>Verdict</th></tr></thead><tbody>${body}</tbody>`;
+  }
+
+  function findRowById(id){
+    return dashState.allRows.find(r=>r._id===id);
+  }
+
+  // sticky control bar shown above the opportunity table whenever one or more nights
+  // are selected — lets an RM push one min-stay / CTA / CTD change across many nights
+  // at once instead of editing them one at a time.
+  function renderBulkBar(){
+    const bar = $("#bulk-bar");
+    const n = selectedOppIds.size;
+    if(!n){ bar.classList.add("hidden"); bar.innerHTML = ""; return; }
+    bar.classList.remove("hidden");
+    bar.innerHTML = `
+      <span class="bulk-count">${n} night${n===1?"":"s"} selected</span>
+      <label>Min stay <input type="number" id="bulk-minstay" min="1" max="14" placeholder="no change"></label>
+      <label>CTA <select id="bulk-cta"><option value="">no change</option><option value="open">open</option><option value="close">close</option></select></label>
+      <label>CTD <select id="bulk-ctd"><option value="">no change</option><option value="open">open</option><option value="close">close</option></select></label>
+      <button class="btn btn-primary btn-small" id="bulk-apply-btn">Apply to ${n} night${n===1?"":"s"}</button>
+      <button class="btn btn-ghost btn-small" id="bulk-clear-btn">Clear selection</button>
+    `;
+    $("#bulk-apply-btn").addEventListener("click", ()=>{
+      const minStayVal = $("#bulk-minstay").value;
+      const minStay = minStayVal === "" ? null : Math.round(toNumber(minStayVal));
+      const cta = $("#bulk-cta").value || null;
+      const ctd = $("#bulk-ctd").value || null;
+      if((minStay===null || isNaN(minStay)) && !cta && !ctd){
+        showToast("Choose a min stay, CTA, or CTD change to apply.");
+        return;
+      }
+      const targets = Array.from(selectedOppIds).map(findRowById).filter(Boolean);
+      if(!targets.length) return;
+      const befores = targets.map(r=>({minStay:r.minStay, cta:r.cta, ctd:r.ctd, status:r.status}));
+      applyBulkChange(targets, {minStay: (minStay===null||isNaN(minStay))?null:minStay, cta, ctd});
+      recomputeAllRowStatus();
+      refreshEditedFlags();
+      targets.forEach((r,i)=>{
+        const beforeImpact = nightImpact({status: befores[i].status, adr: r.adr, bookedOcc: r.bookedOcc});
+        const afterImpact = nightImpact(r);
+        const delta = beforeImpact - afterImpact;
+        dashState.sessionCapturedValue = (dashState.sessionCapturedValue||0) + delta;
+        logChange({
+          rowId:r._id, date:r.date, listing:r.listing, roomType:r.roomType,
+          before: befores[i], after: {minStay:r.minStay, cta:r.cta, ctd:r.ctd, status:r.status},
+          impactDelta: delta
+        });
+      });
+      computeVisibleRows();
+      const n = targets.length;
+      const first = targets[0], firstBefore = befores[0];
+      const firstDetail = describeChange(first.date, first.roomType, firstBefore, {minStay:first.minStay, cta:first.cta, ctd:first.ctd, status:first.status});
+      const summary = `Applied to ${n} night${n===1?"":"s"} — e.g. ${firstDetail}`;
+      const flashEls = targets.map(r=> $("#opprow-"+r._id)).filter(Boolean);
+      selectedOppIds = new Set();
+      if(flashEls.length){
+        flashEls.forEach(el=> el.classList.add("row-applied-flash"));
+        setTimeout(()=>{ showToast(summary); renderDashboardCore(); }, 550);
+      } else {
+        showToast(summary);
+        renderDashboardCore();
+      }
+    });
+    $("#bulk-clear-btn").addEventListener("click", ()=>{
+      selectedOppIds = new Set();
+      renderDashboardCore();
+    });
+  }
+
+  // status filter chips above the opportunity table — built from the full flagged set (before
+  // the 24-row display cap) so the counts are accurate even when a filter or the cap is hiding rows.
+  function renderOppStatusFilter(allFlagged){
+    const wrap = $("#opp-status-filter");
+    if(!allFlagged.length && !dashState.dismissedIds.size){ wrap.innerHTML = ""; wrap.classList.add("hidden"); return; }
+    wrap.classList.remove("hidden");
+    const statusLabels = {orphan:"Orphan risk", release:"Release now", under:"Under-restricted", over:"Over-restricted", review:"Evidence conflict"};
+    const counts = {};
+    allFlagged.forEach(r=>{ counts[r.status] = (counts[r.status]||0)+1; });
+    const order = ["orphan","release","under","over","review"];
+    const chips = [`<button class="bench-pill ${dashState.activeOppStatus==="__all__"?"active":""}" data-status="__all__">All (${allFlagged.length})</button>`];
+    order.forEach(st=>{
+      if(!counts[st]) return;
+      chips.push(`<button class="bench-pill ${dashState.activeOppStatus===st?"active":""}" data-status="${st}">${statusLabels[st]} (${counts[st]})</button>`);
+    });
+    // the active filter may point at a status no longer present in this view (e.g. after an edit) — fall back to All
+    if(dashState.activeOppStatus !== "__all__" && !counts[dashState.activeOppStatus]){
+      dashState.activeOppStatus = "__all__";
+      chips[0] = `<button class="bench-pill active" data-status="__all__">All (${allFlagged.length})</button>`;
+    }
+    if(dashState.dismissedIds.size){
+      chips.push(`<button class="bench-pill" id="opp-restore-dismissed">↺ ${dashState.dismissedIds.size} dismissed — show</button>`);
+    }
+    wrap.innerHTML = chips.join("");
+    $$(".bench-pill[data-status]", wrap).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        dashState.activeOppStatus = btn.dataset.status;
+        renderOpportunityTable(dashState.rows, dashState.hasDemand, dashState.hasAdr);
+      });
+    });
+    const restoreBtn = $("#opp-restore-dismissed", wrap);
+    if(restoreBtn){
+      restoreBtn.addEventListener("click", ()=>{
+        dashState.dismissedIds = new Set();
+        renderOpportunityTable(dashState.rows, dashState.hasDemand, dashState.hasAdr);
+      });
+    }
+  }
+
+  // running total of estimated $ resolved by edits applied this session — the difference between
+  // what a night was estimated to cost before an edit and what it's estimated to cost after.
+  function renderSessionTally(){
+    const el = $("#session-tally");
+    const v = dashState.sessionCapturedValue || 0;
+    if(Math.abs(v) < 1){ el.classList.add("hidden"); el.innerHTML = ""; return; }
+    el.classList.remove("hidden");
+    if(v > 0){
+      el.style.background = "var(--green-soft)"; el.style.borderColor = "rgba(67,224,168,0.35)"; el.style.color = "var(--green)";
+      el.innerHTML = `✓ ${fmtMoney(v)} in estimated opportunity resolved this session`;
+    } else {
+      el.style.background = "var(--coral-soft)"; el.style.borderColor = "rgba(226,104,90,0.4)"; el.style.color = "var(--coral)";
+      el.innerHTML = `⚠ ${fmtMoney(Math.abs(v))} in estimated opportunity added by edits this session`;
+    }
+  }
+
+  // sorts the flagged list by whichever column the analyst last clicked — defaults to
+  // estimated impact (highest first), but date/min-stay/demand are all one click away.
+  function sortFlagged(list){
+    const {field, dir} = dashState.oppSort || {field:"impact", dir:"desc"};
+    const mul = dir === "asc" ? 1 : -1;
+    return list.slice().sort((a,b)=>{
+      let av, bv;
+      if(field === "date"){ av = a.date.getTime(); bv = b.date.getTime(); }
+      else if(field === "minStay"){ av = a.minStay; bv = b.minStay; }
+      else if(field === "demand"){ av = isNaN(a.demand)?-Infinity:a.demand; bv = isNaN(b.demand)?-Infinity:b.demand; }
+      else { av = a.impact; bv = b.impact; }
+      return (av - bv) * mul;
+    });
+  }
+  function sortArrow(field){
+    if(!dashState.oppSort || dashState.oppSort.field !== field) return "";
+    return dashState.oppSort.dir === "asc" ? " ▲" : " ▼";
+  }
+
+  function renderOpportunityTable(rows, hasDemand, hasAdr){
+    // "review" nights are included so evidence-contradicted heuristic calls stay visible for
+    // transparency, but their $0 impact naturally sorts them to the bottom of the list below.
+    const flaggedStatuses = new Set(["orphan","release","over","under","review"]);
+    const allFlagged = rows.filter(r=> flaggedStatuses.has(r.status) && !dashState.dismissedIds.has(r._id)).map(r=> ({...r, impact: nightImpact(r)}));
+    renderOppStatusFilter(allFlagged);
+    renderSessionTally();
+
+    const visibleStatusSet = dashState.activeOppStatus === "__all__" ? flaggedStatuses : new Set([dashState.activeOppStatus]);
+    const filtered = sortFlagged(allFlagged.filter(r=> visibleStatusSet.has(r.status)));
+    const flagged = filtered.slice(0, 24);
+
+    // drop selections for nights no longer in this filtered/flagged view
+    const visibleIds = new Set(flagged.map(r=>r._id));
+    Array.from(selectedOppIds).forEach(id=>{ if(!visibleIds.has(id)) selectedOppIds.delete(id); });
+
+    if(!flagged.length){
+      const msg = allFlagged.length ? "No nights match this filter." : "No restriction changes needed — every scored night is aligned with demand.";
+      $("#opportunity-table").innerHTML = `<thead><tr><th>Date</th></tr></thead><tbody><tr><td style="color:var(--muted);">${msg}</td></tr></tbody>`;
+      renderBulkBar();
+      return;
+    }
+
+    const allSelected = flagged.every(r=> selectedOppIds.has(r._id));
+    const rowsHtml = flagged.map((r,i)=>{
+      const rid = "opp"+i;
+      const checked = selectedOppIds.has(r._id) ? "checked" : "";
+      return `
+      <tr id="opprow-${r._id}">
+        <td><input type="checkbox" class="opp-select" data-id="${r._id}" ${checked}></td>
+        <td>
+          <button class="why-toggle" data-why="${rid}" aria-label="Why this recommendation">▸</button>
+        </td>
+        <td>${fmtDate(r.date)}${r.roomType? " · "+escapeHtml(r.roomType):""}${r._edited?' <span class="pill neutral" style="margin-left:6px;">edited</span>':""}</td>
+        <td class="num">${r.minStay} nt</td>
+        <td>${r.cta?"CTA":""}${r.cta&&r.ctd?" / ":""}${r.ctd?"CTD":""}${(!r.cta&&!r.ctd)?"—":""}</td>
+        <td class="num">${isNaN(r.demand)?"—":Math.round(r.demand)}</td>
+        <td>${statusPill(r.status)}</td>
+        <td>${actionFor(r)} <button class="row-apply-btn" data-apply="${r._id}">Apply</button> <button class="row-apply-btn" data-dismiss-row="${r._id}" title="Reviewed — hide from this list without changing anything">Dismiss</button></td>
+        <td class="num">${fmtMoney(r.impact)}</td>
+      </tr>
+      <tr class="why-row" id="row-${rid}">
+        <td colspan="9"><div class="why-inner">${reasonFor(r)}</div></td>
+      </tr>`;
+    }).join("");
+
+    $("#opportunity-table").innerHTML =
+      `<thead><tr>
+        <th><input type="checkbox" id="opp-select-all" ${allSelected?"checked":""} aria-label="Select all"></th>
+        <th></th>
+        <th class="sortable${dashState.oppSort.field==='date'?' active':''}" data-sort="date">Night${sortArrow('date')}</th>
+        <th class="num sortable${dashState.oppSort.field==='minStay'?' active':''}" data-sort="minStay">Current min stay${sortArrow('minStay')}</th>
+        <th>CTA/CTD</th>
+        <th class="num sortable${dashState.oppSort.field==='demand'?' active':''}" data-sort="demand">Demand${sortArrow('demand')}</th>
+        <th>Status</th><th>Recommended action</th>
+        <th class="num sortable${dashState.oppSort.field==='impact'?' active':''}" data-sort="impact">Est. impact${sortArrow('impact')}</th>
+      </tr></thead><tbody>${rowsHtml}</tbody>
+      ${filtered.length > flagged.length ? `<tfoot><tr><td colspan="9" style="color:var(--muted); font-size:11.5px; padding-top:8px; border-bottom:none;">Showing top ${flagged.length} of ${filtered.length} by estimated impact — narrow with the filters above to see the rest.</td></tr></tfoot>` : ""}`;
+
+    $$(".why-toggle", $("#opportunity-table")).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const rid = btn.dataset.why;
+        const row = $("#row-"+rid);
+        const isOpen = row.classList.toggle("open");
+        btn.classList.toggle("open", isOpen);
+      });
+    });
+
+    $$("th.sortable", $("#opportunity-table")).forEach(th=>{
+      th.addEventListener("click", ()=>{
+        const field = th.dataset.sort;
+        if(dashState.oppSort && dashState.oppSort.field === field){
+          dashState.oppSort.dir = dashState.oppSort.dir === "asc" ? "desc" : "asc";
+        } else {
+          dashState.oppSort = { field, dir: field === "date" ? "asc" : "desc" };
+        }
+        renderOpportunityTable(rows, hasDemand, hasAdr);
+      });
+    });
+
+    $$("[data-dismiss-row]", $("#opportunity-table")).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        dashState.dismissedIds.add(btn.dataset.dismissRow);
+        selectedOppIds.delete(btn.dataset.dismissRow);
+        renderOpportunityTable(rows, hasDemand, hasAdr);
+      });
+    });
+
+    $$(".opp-select", $("#opportunity-table")).forEach(cb=>{
+      cb.addEventListener("change", ()=>{
+        if(cb.checked) selectedOppIds.add(cb.dataset.id); else selectedOppIds.delete(cb.dataset.id);
+        renderBulkBar();
+        const all = $("#opp-select-all");
+        if(all) all.checked = flagged.every(r=>selectedOppIds.has(r._id));
+      });
+    });
+
+    const selectAll = $("#opp-select-all");
+    if(selectAll){
+      selectAll.addEventListener("change", ()=>{
+        if(selectAll.checked){ flagged.forEach(r=> selectedOppIds.add(r._id)); }
+        else { flagged.forEach(r=> selectedOppIds.delete(r._id)); }
+        renderOpportunityTable(rows, hasDemand, hasAdr);
+      });
+    }
+
+    $$("[data-apply]", $("#opportunity-table")).forEach(btn=>{
+      btn.addEventListener("click", ()=>{
+        const original = findRowById(btn.dataset.apply);
+        if(!original) return;
+        const before = {minStay:original.minStay, cta:original.cta, ctd:original.ctd, status:original.status};
+        const beforeImpact = nightImpact({status: before.status, adr: original.adr, bookedOcc: original.bookedOcc});
+        applyRecommendation(original);
+        recomputeAllRowStatus();
+        refreshEditedFlags();
+        const after = {minStay:original.minStay, cta:original.cta, ctd:original.ctd, status:original.status};
+        const afterImpact = nightImpact(original);
+        const delta = beforeImpact - afterImpact;
+        dashState.sessionCapturedValue = (dashState.sessionCapturedValue||0) + delta;
+        logChange({rowId:original._id, date:original.date, listing:original.listing, roomType:original.roomType, before, after, impactDelta: delta});
+        computeVisibleRows();
+        selectedOppIds.delete(btn.dataset.apply);
+        const summary = describeChange(original.date, original.roomType, before, after);
+        const tr = $("#opprow-"+original._id);
+        if(tr){
+          tr.classList.add("row-applied-flash");
+          setTimeout(()=>{ showToast(summary); renderDashboardCore(); }, 550);
+        } else {
+          showToast(summary);
+          renderDashboardCore();
+        }
+      });
+    });
+
+    renderRecentChanges();
+    renderBulkBar();
+  }
+
+  // "recently applied this session" strip — the persistent record the toast alone can't
+  // provide, since a fixed night frequently disappears from the flagged list right after
+  // it's changed. Each entry can be undone individually.
+  function renderRecentChanges(){
+    const wrap = $("#recent-changes");
+    const list = dashState.recentChanges || [];
+    if(!list.length){ wrap.classList.add("hidden"); wrap.innerHTML = ""; return; }
+    wrap.classList.remove("hidden");
+    wrap.innerHTML = '<div class="recent-changes-label">Recently applied this session</div>' +
+      list.map(c=>`
+        <div class="recent-change-row">
+          <span>${escapeHtml(describeChange(c.date, c.roomType, c.before, c.after))}</span>
+          <button class="row-apply-btn" data-undo="${c.id}">Undo</button>
+        </div>`).join("");
+    $$("[data-undo]", wrap).forEach(btn=>{
+      btn.addEventListener("click", ()=> undoChange(btn.dataset.undo));
+    });
+  }
+
+  function downloadCSV(filename, csvText){
+    const blob = new Blob([csvText], {type:"text/csv;charset=utf-8;"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=> URL.revokeObjectURL(url), 2000);
+  }
+
+  // short human-readable justification for the "Reason" column PriceLabs' override upload
+  // requires — lets you trace back why each override was set when you review it later.
+  function csvReasonFor(r){
+    const label = statusLabelText(r.status);
+    if(r.status === "orphan") return `Restriction Optimizer: orphan gap, min stay ${r.minStay}\u2192${Math.max(1,r.minStay-1)}nt`;
+    if(r.status === "release") return `Restriction Optimizer: last-minute release, ${r.leadDays}d out, still ${!isNaN(r.bookedOcc)?fmtPct(r.bookedOcc*100,0):"empty"}`;
+    if(r.status === "under" || r.status === "over"){
+      const demandTxt = isNaN(r.demand) ? "n/a" : Math.round(r.demand);
+      return `Restriction Optimizer: ${label}, demand ${demandTxt}, min stay ${r.minStay}\u2192${r.idealMinStay}nt`;
+    }
+    return `Restriction Optimizer: ${label}`;
+  }
+
+  $("#export-csv-btn").addEventListener("click", ()=>{
+    const flaggedStatuses = new Set(["orphan","release","over","under"]);
+    const source = selectedOppIds.size
+      ? Array.from(selectedOppIds).map(findRowById).filter(Boolean)
+      : dashState.rows.filter(r=> flaggedStatuses.has(r.status) && !dashState.dismissedIds.has(r._id));
+    if(!source.length){
+      showToast("No flagged nights to export — select some nights, or adjust your column mapping.");
+      return;
+    }
+    // Full column set confirmed directly from a real PriceLabs Customizations download:
+    //   PMS Name, Reason, Start Date, End Date, Price, Currency, Price Type, Minimum Stay,
+    //   Minimum Price, Minimum Price Type, Maximum Price, Maximum Price Type, Created At,
+    //   Updated At, Check In Check Out Enabled, Check In, Check Out
+    // ...plus Listing Id and Listing Name, confirmed required by PriceLabs' own upload
+    // validation error message (they're implicit/omitted from the single-listing download
+    // above, but required when uploading since the upload needs to know which listing a row
+    // belongs to).
+    //
+    // "Check In Check Out Enabled", "Check In", "Check Out" are almost certainly PriceLabs'
+    // real field names for closed-to-arrival / closed-to-departure — correcting what this tool
+    // told you earlier (that there was no CTA/CTD column). Populated here on a best-effort
+    // guess at the value format (enabled flag + Y/N per direction). This part is NOT verified
+    // against a real successful upload — before trusting it on a real batch, set one CTA/CTD
+    // restriction manually in the PriceLabs UI, download the overrides CSV, and check what
+    // values actually appear in these three columns; tell me and I'll match this exactly.
+    const missingIds = source.filter(r=>!r.listingId).length;
+    const header = ["Listing Id","Listing Name","PMS Name","Reason","Start Date","End Date","Price","Currency","Price Type","Minimum Stay","Minimum Price","Minimum Price Type","Maximum Price","Maximum Price Type","Created At","Updated At","Check In Check Out Enabled","Check In","Check Out"];
+    const lines = [header.map(csvEscape).join(",")];
+    source.slice().sort((a,b)=>a.date-b.date).forEach(r=>{
+      const recMinStay = (r.status==="orphan") ? Math.max(1, r.minStay-1)
+        : (r.status==="release"||r.status==="over"||r.status==="under") ? r.idealMinStay
+        : r.minStay;
+      const recCta = (r.status==="orphan"||r.status==="release") ? false : r.cta;
+      const recCtd = (r.status==="orphan"||r.status==="release") ? false : r.ctd;
+      const checkInOutEnabled = (recCta || recCtd) ? "Y" : "";
+      const d = isoDate(r.date);
+      const row = [
+        r.listingId||"", r.listing||"", r.pmsName||"", csvReasonFor(r),
+        d, d, "", "", "", recMinStay, "", "", "", "", "", "",
+        checkInOutEnabled, recCta?"N":"", recCtd?"N":""
+      ];
+      lines.push(row.map(csvEscape).join(","));
+    });
+    downloadCSV(`pricelabs-date-specific-overrides-${isoDate(new Date())}.csv`, lines.join("\n"));
+    const idNote = missingIds ? ` ${missingIds} row${missingIds===1?"":"s"} are missing a Listing Id — PriceLabs will reject those until you fill it in.` : "";
+    showToast(`Exported ${source.length} night${source.length===1?"":"s"} matching PriceLabs' real column set.${idNote} Check In/Check Out values are a best guess — verify against one manual override before a real batch upload.`);
+  });
+
+  function renderListingTable(rows, hasDemand){
+    const groups = {};
+    rows.forEach(r=>{
+      const key = r.listing || "—";
+      if(!groups[key]) groups[key] = [];
+      groups[key].push(r);
+    });
+    const body = Object.entries(groups).map(([name, list])=>{
+      const avgMin = average(list.map(r=>r.minStay));
+      const orphan = list.filter(r=>r.status==="orphan").length;
+      const release = list.filter(r=>r.status==="release").length;
+      const booked = list.filter(r=>r.status==="booked").length;
+      const scored = list.filter(r=>r.status!=="unknown" && r.status!=="booked");
+      const misaligned = scored.filter(r=>r.status==="over"||r.status==="under"||r.status==="release"||r.status==="orphan").length;
+      return `<tr>
+        <td>${escapeHtml(name)}</td>
+        <td class="num">${list.length}</td>
+        <td class="num">${fmtNights(avgMin)}</td>
+        <td class="num">${orphan}</td>
+        <td class="num">${release}</td>
+        <td class="num">${booked}</td>
+        <td class="num">${fmtPct(scored.length?misaligned/scored.length*100:0,0)}</td>
+      </tr>`;
+    }).join("");
+    $("#listing-table").innerHTML =
+      `<thead><tr><th>Listing</th><th class="num">Nights</th><th class="num">Avg min stay</th><th class="num">Orphan-risk nights</th><th class="num">Release-now nights</th><th class="num">Booked</th><th class="num">% misaligned</th></tr></thead><tbody>${body}</tbody>`;
+  }
+
+  function renderRoomTypeTable(rows, hasDemand){
+    const groups = {};
+    rows.forEach(r=>{
+      const key = r.roomType || "—";
+      if(!groups[key]) groups[key] = [];
+      groups[key].push(r);
+    });
+    const body = Object.entries(groups).map(([name, list])=>{
+      const avgMin = average(list.map(r=>r.minStay));
+      const orphan = list.filter(r=>r.status==="orphan").length;
+      const release = list.filter(r=>r.status==="release").length;
+      const under = list.filter(r=>r.status==="under").length;
+      const over = list.filter(r=>r.status==="over").length;
+      const booked = list.filter(r=>r.status==="booked").length;
+      return `<tr>
+        <td>${escapeHtml(name)}</td>
+        <td class="num">${list.length}</td>
+        <td class="num">${fmtNights(avgMin)}</td>
+        <td class="num">${under}</td>
+        <td class="num">${over}</td>
+        <td class="num">${release}</td>
+        <td class="num">${orphan}</td>
+        <td class="num">${booked}</td>
+      </tr>`;
+    }).join("");
+    $("#roomtype-table").innerHTML =
+      `<thead><tr><th>Room type / rate plan</th><th class="num">Nights</th><th class="num">Avg min stay</th><th class="num">Under-restricted</th><th class="num">Over-restricted</th><th class="num">Release-now</th><th class="num">Orphan-risk</th><th class="num">Booked</th></tr></thead><tbody>${body}</tbody>`;
+  }
+
+  /* ============================================================
+     INIT
+  ============================================================ */
+  // event delegation so collapsible headers work regardless of how many times the
+  // surrounding content gets re-rendered (the headers themselves are static markup)
+  document.addEventListener("click", (e)=>{
+    if(e.target.closest(".no-toggle")) return;
+    const btn = e.target.closest(".collapsible-header");
+    if(!btn) return;
+    const body = document.getElementById(btn.dataset.collapseTarget);
+    if(!body) return;
+    const isOpen = btn.classList.toggle("open");
+    body.style.display = isOpen ? "" : "none";
+  });
+
+  buildTicker();
+  buildIntroSampleCards();
+
+})();
+</script>
+</body>
+</html>
